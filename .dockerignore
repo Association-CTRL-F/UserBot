@@ -10,3 +10,4 @@ config/env/config.json
 config/env/config_dev.json
 config/env/banEmotesAtJoin.json
 config/BDD/legacy
+legacy

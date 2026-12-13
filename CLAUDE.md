@@ -2,6 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Refonte en cours (branche `refonte`)
+
+The bot is being rewritten in TypeScript run natively by Node (no build). The plan and its log live in `~/.claude/plans/userbot-refonte.md`. On this branch, `src/` is the new TS code (explicit registry in `src/app/registry.ts`, router in `src/app/interactions/`, Zod config, Kysely DBs, `*.spec.ts` tests next to sources), and `legacy/` is the old JS bot, kept read-only as the behavioral reference until the final phase. The sections below still describe the legacy layout and will be rewritten in phase 7.
+
 ## Project
 
 UserBot is a single-guild Discord bot (discord.js v14, ESM, Node ≥ 24) for the "Entraide Informatique - Capetlevrai" server. It runs against MariaDB/MySQL through `mysql2`. User-facing strings, code comments, log messages and commit/CI labels are written in **French**: keep new ones in French.

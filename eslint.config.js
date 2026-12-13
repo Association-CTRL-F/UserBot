@@ -1,27 +1,17 @@
+import tseslint from 'typescript-eslint'
 import prettierRecommended from 'eslint-plugin-prettier/recommended'
 
-export default [
+export default tseslint.config(
 	{
-		ignores: ['node_modules/**', 'coverage/**', 'dist/**'],
+		ignores: ['legacy/**', 'node_modules/**', 'coverage/**', 'dist/**'],
 	},
 	{
-		files: ['src/**/*.js'],
+		files: ['**/*.ts'],
+		extends: [tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked],
 		languageOptions: {
-			ecmaVersion: 'latest',
-			sourceType: 'module',
-			globals: {
-				console: 'readonly',
-				process: 'readonly',
-				Buffer: 'readonly',
-				URL: 'readonly',
-				URLSearchParams: 'readonly',
-				setTimeout: 'readonly',
-				clearTimeout: 'readonly',
-				setInterval: 'readonly',
-				clearInterval: 'readonly',
-				fetch: 'readonly',
-				structuredClone: 'readonly',
-				AbortSignal: 'readonly',
+			parserOptions: {
+				projectService: true,
+				tsconfigRootDir: import.meta.dirname,
 			},
 		},
 		linterOptions: {
@@ -31,26 +21,20 @@ export default [
 			eqeqeq: 'error',
 			'no-eval': 'error',
 			'no-implied-eval': 'error',
-			'no-throw-literal': 'error',
-			'no-return-await': 'off',
 			'no-template-curly-in-string': 'error',
 			'no-unreachable': 'error',
 			'no-unsafe-finally': 'error',
-			'no-unused-expressions': 'error',
-
-			'no-shadow': 'error',
-			'no-undef': 'error',
 			'no-undef-init': 'error',
 			'no-use-before-define': ['error', { functions: false, classes: true, variables: true }],
-			'no-unused-vars': [
-				'warn',
+			'@typescript-eslint/no-shadow': 'error',
+			'@typescript-eslint/no-unused-vars': [
+				'error',
 				{
 					argsIgnorePattern: '^_',
 					varsIgnorePattern: '^_',
 					caughtErrorsIgnorePattern: '^_',
 				},
 			],
-
 			curly: ['error', 'all'],
 			'no-else-return': 'error',
 			'no-lonely-if': 'error',
@@ -59,18 +43,33 @@ export default [
 			'no-var': 'error',
 			'object-shorthand': ['error', 'always'],
 			'prefer-template': 'error',
-
-			'no-await-in-loop': 'off',
-			'require-await': 'off',
-
-			'max-len': 'off',
-			quotes: 'off',
-			semi: 'off',
-			'comma-dangle': 'off',
-			'arrow-parens': 'off',
-			'object-curly-spacing': 'off',
-			'space-before-function-paren': 'off',
+			'@typescript-eslint/consistent-type-definitions': ['error', 'type'],
+			'@typescript-eslint/consistent-type-imports': 'error',
+			'@typescript-eslint/explicit-module-boundary-types': 'error',
+			'@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+			'no-restricted-syntax': [
+				'error',
+				{
+					selector: 'ExportDefaultDeclaration',
+					message: 'Les exports par défaut sont interdits : utilise un export nommé.',
+				},
+				{
+					selector: 'TSEnumDeclaration',
+					message: 'Les enums sont interdits : utilise un objet `as const`.',
+				},
+			],
 		},
 	},
+	{
+		files: ['**/*.spec.ts'],
+		rules: {
+			// describe() et test() renvoient des promesses que node:test gère lui-même.
+			'@typescript-eslint/no-floating-promises': 'off',
+		},
+	},
+	{
+		files: ['eslint.config.js'],
+		extends: [tseslint.configs.disableTypeChecked],
+	},
 	prettierRecommended,
-]
+)

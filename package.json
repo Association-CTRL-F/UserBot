@@ -3,15 +3,16 @@
 	"version": "26.6.1",
 	"description": "UserBot",
 	"type": "module",
-	"main": "src/index.js",
+	"main": "src/main.ts",
 	"scripts": {
-		"start": "node src/index.js",
-		"commands:deploy": "node scripts/deploy-commands.js",
-		"lint": "eslint src scripts tests",
-		"format:check": "prettier --check \"{src,scripts,tests}/**/*.js\" \"*.json\" \"docker/*.yml\"",
-		"format": "prettier --write \"{src,scripts,tests}/**/*.js\" \"*.json\" \"docker/*.yml\"",
-		"test:unit": "node --test tests/*.test.js",
-		"test": "npm run lint && npm run test:unit && npm run format:check",
+		"start": "node --env-file-if-exists=config/env/bot.env src/main.ts",
+		"commands:deploy": "node --env-file-if-exists=config/env/bot.env scripts/deploy_commands.ts",
+		"typecheck": "tsc",
+		"lint": "eslint .",
+		"test:unit": "node --test \"src/**/*.spec.ts\" \"scripts/**/*.spec.ts\"",
+		"format:check": "prettier --check \"{src,scripts}/**/*.ts\" \"*.json\" \"*.js\" \"docker/*.yml\"",
+		"format": "prettier --write \"{src,scripts}/**/*.ts\" \"*.json\" \"*.js\" \"docker/*.yml\"",
+		"test": "npm run typecheck && npm run lint && npm run test:unit && npm run format:check",
 		"audit": "npm audit --audit-level=high",
 		"docker:start": "docker compose -f ./docker/docker-compose.yml up -d",
 		"docker:stop": "docker compose -f ./docker/docker-compose.yml down",
@@ -19,18 +20,22 @@
 	},
 	"dependencies": {
 		"discord.js": "^14.27.0",
+		"kysely": "^0.29.9",
 		"mathjs": "^15.2.0",
 		"ms": "^2.1.3",
 		"mysql2": "^3.24.6",
 		"pagination.djs": "^4.0.18",
-		"sharp": "^0.35.5"
+		"sharp": "^0.35.5",
+		"zod": "^4.6.7"
 	},
 	"devDependencies": {
-		"dotenv": "^18.0.9",
+		"@types/node": "^24.19.5",
 		"eslint": "^10.13.0",
 		"eslint-config-prettier": "^10.1.8",
 		"eslint-plugin-prettier": "^5.5.7",
-		"prettier": "^3.9.10"
+		"prettier": "^3.9.10",
+		"typescript": "~6.0.3",
+		"typescript-eslint": "^8.75.0"
 	},
 	"engines": {
 		"node": ">=24.0.0"

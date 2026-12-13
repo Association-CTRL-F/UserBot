@@ -1,0 +1,94 @@
+import type { Server } from 'node:http'
+import packageJson from '../package.json' with { type: 'json' }
+import { buildHandlerIndex } from './app/build_handler_index.ts'
+import type { AppContext } from './app/app_context.ts'
+import { createClient } from './app/create_client.ts'
+import { registry } from './app/registry.ts'
+import { RuntimeState } from './app/runtime_state.ts'
+import { shutdown } from './app/shutdown.ts'
+import { AuditRepository } from './core/audit/audit_repository.ts'
+import { auditRetentionJob } from './core/audit/audit_retention_job.ts'
+import { ConfigStore } from './core/config/config_store.ts'
+import { loadEnv } from './core/config/load_env.ts'
+import { assertSchemaVersion } from './core/database/assert_schema_version.ts'
+import { createDatabases } from './core/database/create_databases.ts'
+import type { Databases } from './core/database/create_databases.ts'
+import { startHealthServer } from './core/health/health_server.ts'
+import { createLogger } from './core/logger/logger.ts'
+import { DurableScheduler } from './core/scheduler/durable_scheduler.ts'
+
+/** Résumé lisible d'une erreur de démarrage, sans pile d'appels. */
+function describeStartupError(error: unknown): string {
+	if (error instanceof AggregateError && error.message === '') {
+		return error.errors.map((item: unknown) => describeStartupError(item)).join(' ; ')
+	}
+	if (error instanceof Error) {
+		const code = 'code' in error && typeof error.code === 'string' ? error.code : null
+		const text = error.message === '' ? error.name : error.message
+		return code !== null && !text.includes(code) ? `${text} (${code})` : text
+	}
+	return String(error)
+}
+
+async function main(): Promise<void> {
+	const bootLogger = createLogger({ level: 'info', pretty: false })
+	let databases: Databases | null = null
+	let healthServer: Server | null = null
+	let client: ReturnType<typeof createClient> | null = null
+
+	try {
+		const env = loadEnv()
+		const logger = createLogger({ level: env.LOG_LEVEL, pretty: env.LOG_PRETTY })
+		const config = await ConfigStore.load(env.CONFIG_PATH, logger)
+		databases = createDatabases(env)
+		await assertSchemaVersion(databases.userbot)
+		client = createClient()
+
+		const handlers = buildHandlerIndex(registry)
+		const context: AppContext = {
+			client,
+			env,
+			config,
+			db: databases,
+			logger,
+			runtime: new RuntimeState(),
+			scheduler: new DurableScheduler({
+				intervalMs: env.SCHEDULER_INTERVAL_MS,
+				jobs: [auditRetentionJob],
+				logger,
+			}),
+			audit: new AuditRepository(databases.userbot),
+			handlers,
+			version: packageJson.version,
+		}
+
+		for (const event of handlers.events) {
+			event.register(client, context)
+		}
+		healthServer = startHealthServer(context)
+		const server = healthServer
+
+		const stop = (signal: string, exitCode: number): Promise<void> =>
+			shutdown({ context, healthServer: server, signal, exitCode })
+		process.once('SIGINT', () => void stop('SIGINT', 0))
+		process.once('SIGTERM', () => void stop('SIGTERM', 0))
+		process.on('unhandledRejection', (error) => {
+			logger.error({ error }, 'Promesse rejetée non gérée')
+		})
+		process.on('uncaughtException', (error) => {
+			logger.fatal({ error }, 'Exception non interceptée')
+			void stop('uncaughtException', 1)
+		})
+
+		await client.login(env.DISCORD_TOKEN)
+	} catch (error) {
+		bootLogger.fatal({}, `Démarrage impossible : ${describeStartupError(error)}`)
+		process.exitCode = 1
+		healthServer?.close()
+		healthServer?.closeAllConnections()
+		await client?.destroy()
+		await databases?.destroyAll()
+	}
+}
+
+await main()
