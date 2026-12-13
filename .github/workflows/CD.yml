@@ -3,64 +3,99 @@ name: CD
 on:
   push:
     tags:
-      - "v*.*.*"
+      - 'v*.*.*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd
+  cancel-in-progress: false
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  REGISTRY: registry.ctrl-f.info
+  IMAGE_NAME: registry.ctrl-f.info/ctrlfdocker/userbot
 
 jobs:
   build:
-    name: Build and push OCI image to registry
+    name: Construire et publier l'image
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     permissions:
       contents: write
-
     steps:
-      - name: Checkout
+      - name: Récupérer le dépôt
         uses: actions/checkout@v7
 
-      - name: Docker meta
-        id: docker_meta
-        uses: docker/metadata-action@v6
+      - name: Préparer les métadonnées OCI
+        id: metadata
+        uses: docker/metadata-action@v6.0.0
         with:
-          images: registry.ctrl-f.info/ctrlfdocker/userbot
+          images: ${{ env.IMAGE_NAME }}
           tags: |
             type=semver,pattern={{version}},value=${{ github.ref_name }}
             type=raw,value=latest
 
-      - name: Login to registry
+      - name: Se connecter au registre
         uses: docker/login-action@v4
         with:
-          registry: registry.ctrl-f.info
+          registry: ${{ env.REGISTRY }}
           username: ${{ secrets.REGISTRY_USERNAME }}
           password: ${{ secrets.REGISTRY_PASSWORD }}
 
-      - name: Build and push
-        uses: docker/build-push-action@v7
+      - name: Construire et publier
+        id: build
+        uses: docker/build-push-action@v7.0.0
         with:
-          file: ./docker/Dockerfile
           context: .
+          file: ./docker/Dockerfile
           push: true
-          tags: ${{ steps.docker_meta.outputs.tags }}
-          labels: ${{ steps.docker_meta.outputs.labels }}
+          tags: ${{ steps.metadata.outputs.tags }}
+          labels: ${{ steps.metadata.outputs.labels }}
+          provenance: true
+          sbom: true
 
-      - name: Create GitHub release
+      - name: Créer la release GitHub
         uses: softprops/action-gh-release@v3
         with:
           token: ${{ github.token }}
           generate_release_notes: true
 
   deploy:
-    name: Pull the image and restart the container
+    name: Déployer et vérifier la santé
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     needs: build
     steps:
-      - name: Executing remote ssh commands
+      - name: Déployer par SSH
         uses: appleboy/ssh-action@v1.2.5
+        env:
+          REGISTRY: ${{ env.REGISTRY }}
+          IMAGE_NAME: ${{ env.IMAGE_NAME }}
+          REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USERNAME }}
           key: ${{ secrets.SSH_KEY }}
+          envs: REGISTRY,IMAGE_NAME,REGISTRY_USERNAME,REGISTRY_PASSWORD
           script: |
-            echo "${{ secrets.REGISTRY_PASSWORD }}" | docker login registry.ctrl-f.info -u "${{ secrets.REGISTRY_USERNAME }}" --password-stdin
-            docker pull registry.ctrl-f.info/ctrlfdocker/userbot:latest && docker compose -f docker/compose.yml up -d userbot
+            set -eu
+            echo "$REGISTRY_PASSWORD" | docker login "$REGISTRY" -u "$REGISTRY_USERNAME" --password-stdin
+            docker pull "$IMAGE_NAME:latest"
+            docker compose -f docker/compose.yml up -d userbot
+
+            # Attendre que le healthcheck de l'image (/health/ready) passe au vert.
+            i=0
+            until [ "$i" -ge 24 ]; do
+              STATUS="$(docker inspect UserBot --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' 2>/dev/null || true)"
+              [ "$STATUS" = "healthy" ] && exit 0
+              [ "$STATUS" = "none" ] && { echo "Aucun healthcheck sur le container UserBot"; exit 0; }
+              [ "$STATUS" = "unhealthy" ] && break
+              i=$((i + 1))
+              sleep 5
+            done
+
+            docker logs --tail 200 UserBot || true
+            exit 1

@@ -1,7 +1,12 @@
-# On ignore tous les fichiers
-*
-
-# Sauf
-!src/
-!package.json
-!package-lock.json
+.git
+.github
+node_modules
+coverage
+dist
+*.log
+.DS_Store
+config/env/bot.env
+config/env/config.json
+config/env/config_dev.json
+config/env/banEmotesAtJoin.json
+config/BDD/legacy

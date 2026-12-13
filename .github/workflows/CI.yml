@@ -1,33 +1,89 @@
 name: CI
 
 on:
+  push:
+    branches: [main, master]
   pull_request:
     paths:
       - '**/*.js'
+      - '**/*.ts'
       - 'package.json'
       - 'package-lock.json'
+      - 'tsconfig.json'
       - 'eslint.config.js'
       - '.prettierrc'
+      - 'config/BDD/**'
       - 'docker/**'
       - '.github/workflows/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   NPM_CONFIG_UPDATE_NOTIFIER: false
 
 jobs:
-  build:
+  quality:
+    name: Tests, qualité et audit
     runs-on: ubuntu-latest
-
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v7
 
-      - name: Setup Node.js 26
+      - name: Installer Node.js 26
         uses: actions/setup-node@v7
         with:
           node-version: '26'
           check-latest: true
-          cache: 'npm'
+          cache: npm
 
-      - run: npm ci
-      - run: npm test
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Exécuter les tests
+        run: npm test
+
+      - name: Auditer les dépendances
+        run: npm audit --audit-level=high
+
+  container:
+    name: Construction du conteneur
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v7
+
+      - name: Construire l'image sans la publier
+        uses: docker/build-push-action@v7.0.0
+        with:
+          context: .
+          file: ./docker/Dockerfile
+          push: false
+          tags: userbot:ci
+
+  codeql:
+    name: Analyse CodeQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v7
+
+      - name: Initialiser CodeQL
+        uses: github/codeql-action/init@v4.36.0
+        with:
+          languages: javascript-typescript
+
+      - name: Analyser le code
+        uses: github/codeql-action/analyze@v4.36.0
