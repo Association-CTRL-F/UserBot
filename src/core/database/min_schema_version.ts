@@ -1,1 +1,1 @@
-export const MIN_SCHEMA_VERSION = 5
+export const MIN_SCHEMA_VERSION = 6
