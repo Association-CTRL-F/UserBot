@@ -34,8 +34,9 @@ export default {
 					// Vérification si la commande existe
 					let commandBdd = null
 					try {
-						const sql = 'SELECT * FROM commands WHERE name = ?'
-						const data = [nom]
+						const sql =
+							'SELECT id, command_name AS name, aliases, is_active AS active, content, button_label AS textLinkButton, button_url AS linkButton, created_by AS author, UNIX_TIMESTAMP(created_at) AS createdAt, updated_by AS lastModificationBy, UNIX_TIMESTAMP(updated_at) AS lastModificationAt, use_count AS numberOfUses FROM custom_commands WHERE guild_id = ? AND command_name = ?'
+						const data = [interaction.guildId, nom]
 						const [result] = await bdd.execute(sql, data)
 						commandBdd = result[0] ?? null
 					} catch (error) {
@@ -127,8 +128,9 @@ export default {
 				// Récupération des commandes
 				let commands = []
 				try {
-					const sql = 'SELECT * FROM commands'
-					const [result] = await bdd.execute(sql)
+					const sql =
+						'SELECT id, command_name AS name, aliases, is_active AS active, content, button_label AS textLinkButton, button_url AS linkButton, created_by AS author, UNIX_TIMESTAMP(created_at) AS createdAt, updated_by AS lastModificationBy, UNIX_TIMESTAMP(updated_at) AS lastModificationAt, use_count AS numberOfUses FROM custom_commands WHERE guild_id = ?'
+					const [result] = await bdd.execute(sql, [interaction.guildId])
 					commands = result ?? []
 				} catch (error) {
 					console.error(error)

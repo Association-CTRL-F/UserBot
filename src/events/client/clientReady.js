@@ -1,75 +1,27 @@
-import mutes from './mutesLoader.js'
-import reminders from './remindersLoader.js'
-import giveaways from './giveawaysLoader.js'
+import { ActivityType } from 'discord.js'
 import voiceChannels from './voiceChannelsLoader.js'
 import noSpeak from './noSpeakLoader.js'
-import serverLoader from './serverLoader.js'
-import { ActivityType } from 'discord.js'
+import { DurableScheduler } from '../../workers/durableScheduler.js'
+import { logger } from '../../core/logger.js'
+
+export const once = true
 
 export default async (client) => {
-	// Acquisition de la base de données
-	const bdd = client.config.db.pools.userbot
-	if (!bdd) {
-		console.log('Une erreur est survenue lors de la connexion à la base de données')
-		return
-	}
+	const guild = await client.guilds.fetch(client.config.guild.GUILD_ID)
+	await voiceChannels(client, client.config.db.pools.userbot, guild)
+	await Promise.resolve(noSpeak(client, guild))
 
-	// Acquisition de la guild
-	let guild = null
-	try {
-		guild = await client.guilds.fetch(client.config.guild.GUILD_ID)
-	} catch (error) {
-		console.error(error)
-		console.log("Une erreur est survenue lors de l'acquisition de la guild")
-		return
-	}
+	const scheduler = new DurableScheduler(client, {
+		intervalMs: Number(process.env.SCHEDULER_INTERVAL_MS || 10_000),
+	})
+	client.workers.set('durableScheduler', scheduler)
+	scheduler.start()
 
-	if (!guild) {
-		console.log("Une erreur est survenue lors de l'acquisition de la guild")
-		return
-	}
-
-	// Mise en place du système de réaction / rôle
-	// et réactivation ou désactivation des
-	// mutes, rappels, giveaways, vocaux
-	const loadersResults = await Promise.allSettled([
-		mutes(client, bdd, guild),
-		reminders(bdd, guild),
-		giveaways(bdd, guild),
-		voiceChannels(client, bdd, guild),
-	])
-
-	for (const result of loadersResults) {
-		if (result.status === 'rejected') {
-			console.error(result.reason)
-		}
-	}
-
-	// Mise en place du @Pas de blabla
-	await Promise.resolve(noSpeak(client, guild)).catch(console.error)
-
-	// Lancement du serveur
-	await Promise.resolve(serverLoader(client)).catch(console.error)
-
-	// Rich presence
-	const richPresenceText = client.config.bot.richPresenceText
-
-	if (client.user) {
-		if (richPresenceText && richPresenceText.trim() !== '') {
-			client.user.setPresence({
-				activities: [
-					{
-						name: richPresenceText,
-						type: ActivityType.Playing,
-					},
-				],
-				status: 'online',
-			})
-		} else {
-			client.user.setPresence({
-				activities: [],
-				status: 'online',
-			})
-		}
-	}
+	const text = client.config.bot.richPresenceText
+	client.user.setPresence({
+		activities: text ? [{ name: text, type: ActivityType.Playing }] : [],
+		status: 'online',
+	})
+	client.runtime.ready = true
+	logger.info({ user: client.user.tag, guildId: guild.id }, 'Discord client ready')
 }

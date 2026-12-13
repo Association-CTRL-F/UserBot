@@ -1,5 +1,6 @@
 import { SlashCommandBuilder, EmbedBuilder, RESTJSONErrorCodes } from 'discord.js'
 import { convertDateForDiscord, diffDate } from '../../util/util.js'
+import { ensureTargetHierarchy } from '../../core/permissions.js'
 
 export default {
 	data: new SlashCommandBuilder()
@@ -61,6 +62,11 @@ export default {
 		// Acquisition du membre si présent sur le serveur
 		const member = await interaction.guild.members.fetch(userId).catch(() => null)
 
+		const hierarchy = ensureTargetHierarchy({ interaction, targetMember: member })
+		if (!hierarchy.allowed) {
+			return interaction.editReply({ content: hierarchy.reason })
+		}
+
 		if (member && !member.bannable) {
 			return interaction.editReply({
 				content: "Je n'ai pas les permissions pour bannir ce membre 😬",
@@ -101,8 +107,9 @@ export default {
 		// Acquisition du message de bannissement
 		let banDM = ''
 		try {
-			const sql = 'SELECT * FROM forms WHERE name = ?'
-			const data = ['ban']
+			const sql =
+				'SELECT content FROM message_templates WHERE guild_id = ? AND template_key = ?'
+			const data = [interaction.guildId, 'ban']
 			const [result] = await bddUserbot.execute(sql, data)
 
 			banDM = result?.[0]?.content ?? ''

@@ -1,1 +1,3 @@
-export default (error, shardId) => console.error(`ShardID : ${shardId} | error : ${error}`)
+import { logger } from '../../core/logger.js'
+
+export default (error, shardId) => logger.error({ error, shardId }, 'Discord shard error')

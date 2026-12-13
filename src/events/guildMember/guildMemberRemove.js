@@ -14,8 +14,8 @@ export default async (guildMember, client) => {
 
 	// Suppression des alertes du membre s'il en avait
 	try {
-		const sqlDelete = 'DELETE FROM alerts WHERE discordID = ?'
-		const dataDelete = [guildMember.user.id]
+		const sqlDelete = 'DELETE FROM user_alerts WHERE guild_id = ? AND user_id = ?'
+		const dataDelete = [guild.id, guildMember.user.id]
 		await bdd.execute(sqlDelete, dataDelete)
 	} catch (error) {
 		console.error(error)

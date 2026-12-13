@@ -29,8 +29,9 @@ export default {
 				// Récupération des formulaires
 				let forms = []
 				try {
-					const sql = 'SELECT * FROM forms ORDER BY name ASC'
-					const [result] = await bdd.execute(sql)
+					const sql =
+						'SELECT id, template_key AS name, content FROM message_templates WHERE guild_id = ? ORDER BY template_key ASC'
+					const [result] = await bdd.execute(sql, [interaction.guildId])
 					forms = result ?? []
 				} catch (error) {
 					console.error(error)

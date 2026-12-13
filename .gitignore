@@ -1,17 +1,11 @@
-## Dossiers
-
 node_modules/
+coverage/
+dist/
 .vscode/
-
-## Fichiers
-
-# Fichiers d'environnement
-bot.env
-
-# Fichiers de config
-config.json
-reactionRoleConfig.json
-banEmotesAtJoin.json
-
-# Autres
 .DS_Store
+*.log
+
+config/env/bot.env
+config/env/config.json
+config/env/config_dev.json
+config/env/banEmotesAtJoin.json

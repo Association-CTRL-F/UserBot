@@ -20,6 +20,8 @@ export default [
 				setInterval: 'readonly',
 				clearInterval: 'readonly',
 				fetch: 'readonly',
+				structuredClone: 'readonly',
+				AbortSignal: 'readonly',
 			},
 		},
 		linterOptions: {

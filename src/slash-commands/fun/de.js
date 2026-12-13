@@ -20,7 +20,7 @@ export default {
 
 			return interaction.editReply({
 				embeds: [embed],
-				files: [new AttachmentBuilder('./config/commands/dé/rgb.png')],
+				files: [new AttachmentBuilder('./config/commands/de/rgb.png')],
 			})
 		}
 
@@ -32,7 +32,7 @@ export default {
 
 		return interaction.editReply({
 			embeds: [embed],
-			files: [new AttachmentBuilder(`./config/commands/dé/${face}.png`)],
+			files: [new AttachmentBuilder(`./config/commands/de/${face}.png`)],
 		})
 	},
 }

@@ -86,8 +86,9 @@ export default {
 		// Vérification si la commande existe
 		let command = null
 		try {
-			const sql = 'SELECT * FROM commands WHERE name = ?'
-			const data = [nom]
+			const sql =
+				'SELECT id, command_name AS name, aliases, is_active AS active, content, button_label AS textLinkButton, button_url AS linkButton, created_by AS author, UNIX_TIMESTAMP(created_at) AS createdAt, updated_by AS lastModificationBy, UNIX_TIMESTAMP(updated_at) AS lastModificationAt, use_count AS numberOfUses FROM custom_commands WHERE guild_id = ? AND command_name = ?'
+			const data = [modal.guildId, nom]
 			const [result] = await bdd.execute(sql, data)
 			command = result[0] ?? null
 		} catch (error) {
@@ -107,8 +108,9 @@ export default {
 		// Vérification si un alias existe déjà comme nom ou alias d'une autre commande
 		if (aliasesList.length) {
 			try {
-				const sql = 'SELECT name, aliases FROM commands'
-				const [result] = await bdd.execute(sql)
+				const sql =
+					'SELECT command_name AS name, aliases FROM custom_commands WHERE guild_id = ?'
+				const [result] = await bdd.execute(sql, [modal.guildId])
 
 				const conflict = result.find((existingCommand) => {
 					const existingAliases = existingCommand.aliases
@@ -136,10 +138,12 @@ export default {
 
 		// Sinon, création de la nouvelle commande en base de données
 		try {
-			const sql =
-				'INSERT INTO commands (name, aliases, active, content, textLinkButton, linkButton, author, createdAt, lastModificationBy, lastModificationAt, numberOfUses) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+			const sql = `INSERT INTO custom_commands
+					(guild_id, command_name, aliases, is_active, content, button_label, button_url, created_by, created_at, updated_by, updated_at, use_count)
+				 VALUES (?, ?, ?, ?, ?, ?, ?, ?, FROM_UNIXTIME(?), ?, ?, ?)`
 
 			const data = [
+				modal.guildId,
 				nom,
 				aliases,
 				Number(active),

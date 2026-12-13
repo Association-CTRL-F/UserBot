@@ -16,6 +16,7 @@ export default {
 					option
 						.setName('texte')
 						.setDescription('Texte sur lequel vous voulez être alerté')
+						.setMaxLength(255)
 						.setRequired(true),
 				),
 		)
@@ -44,8 +45,9 @@ export default {
 				let alerts = []
 
 				try {
-					const sql = 'SELECT * FROM alerts WHERE discordID = ? ORDER BY id ASC'
-					const data = [interaction.user.id]
+					const sql =
+						'SELECT id, user_id AS discordID, trigger_text AS text FROM user_alerts WHERE guild_id = ? AND user_id = ? ORDER BY id ASC'
+					const data = [interaction.guildId, interaction.user.id]
 					const [result] = await bdd.execute(sql, data)
 					alerts = result ?? []
 				} catch (error) {
@@ -112,8 +114,9 @@ export default {
 				}
 
 				try {
-					const sql = 'INSERT INTO alerts (discordID, text) VALUES (?, ?)'
-					const data = [interaction.user.id, text]
+					const sql =
+						'INSERT INTO user_alerts (guild_id, user_id, trigger_text) VALUES (?, ?, ?)'
+					const data = [interaction.guildId, interaction.user.id, text]
 					await bdd.execute(sql, data)
 				} catch (error) {
 					console.error(error)
@@ -136,8 +139,9 @@ export default {
 
 				let fetchAlert = null
 				try {
-					const sql = 'SELECT * FROM alerts WHERE id = ?'
-					const data = [id]
+					const sql =
+						'SELECT id, user_id AS discordID, trigger_text AS text FROM user_alerts WHERE id = ? AND guild_id = ?'
+					const data = [id, interaction.guildId]
 					const [result] = await bdd.execute(sql, data)
 					fetchAlert = result[0] ?? null
 				} catch (error) {
@@ -164,8 +168,9 @@ export default {
 				}
 
 				try {
-					const sql = 'DELETE FROM alerts WHERE id = ? AND discordID = ?'
-					const data = [id, interaction.user.id]
+					const sql =
+						'DELETE FROM user_alerts WHERE id = ? AND guild_id = ? AND user_id = ?'
+					const data = [id, interaction.guildId, interaction.user.id]
 					const [result] = await bdd.execute(sql, data)
 
 					if (result.affectedRows === 1) {

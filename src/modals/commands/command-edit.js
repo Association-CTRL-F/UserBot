@@ -86,8 +86,9 @@ export default {
 		// Vérification si la commande existe
 		let command = null
 		try {
-			const sql = 'SELECT * FROM commands WHERE name = ?'
-			const data = [nom]
+			const sql =
+				'SELECT id, command_name AS name, aliases, is_active AS active, content, button_label AS textLinkButton, button_url AS linkButton, created_by AS author, UNIX_TIMESTAMP(created_at) AS createdAt, updated_by AS lastModificationBy, UNIX_TIMESTAMP(updated_at) AS lastModificationAt, use_count AS numberOfUses FROM custom_commands WHERE guild_id = ? AND command_name = ?'
+			const data = [modal.guildId, nom]
 			const [result] = await bdd.execute(sql, data)
 			command = result[0] ?? null
 		} catch (error) {
@@ -107,8 +108,9 @@ export default {
 		// Vérification des conflits d'alias avec les autres commandes
 		if (aliasesList.length) {
 			try {
-				const sql = 'SELECT name, aliases FROM commands WHERE name <> ?'
-				const data = [nom]
+				const sql =
+					'SELECT command_name AS name, aliases FROM custom_commands WHERE guild_id = ? AND command_name <> ?'
+				const data = [modal.guildId, nom]
 				const [result] = await bdd.execute(sql, data)
 
 				const conflict = result.find((existingCommand) => {
@@ -137,8 +139,10 @@ export default {
 
 		// Mise à jour de la commande en base de données
 		try {
-			const sql =
-				'UPDATE commands SET aliases = ?, active = ?, content = ?, textLinkButton = ?, linkButton = ?, lastModificationBy = ?, lastModificationAt = ? WHERE name = ?'
+			const sql = `UPDATE custom_commands
+				 SET aliases = ?, is_active = ?, content = ?, button_label = ?, button_url = ?,
+				     updated_by = ?, updated_at = FROM_UNIXTIME(?)
+				 WHERE guild_id = ? AND command_name = ?`
 			const data = [
 				aliases,
 				Number(active),
@@ -147,6 +151,7 @@ export default {
 				linkButton,
 				modal.user.id,
 				Math.round(Date.now() / 1000),
+				modal.guildId,
 				nom,
 			]
 

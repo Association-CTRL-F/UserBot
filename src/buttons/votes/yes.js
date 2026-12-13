@@ -1,8 +1,8 @@
 import { EmbedBuilder, MessageFlags } from 'discord.js'
 
-const countVotes = async (bdd, messageId, voteName, alias) => {
-	const sql = `SELECT COUNT(*) AS ${alias} FROM votes WHERE messageId = ? AND vote = ?`
-	const data = [messageId, voteName]
+const countVotes = async (bdd, guildId, messageId, voteName, alias) => {
+	const sql = `SELECT COUNT(*) AS ${alias} FROM poll_votes WHERE guild_id = ? AND message_id = ? AND choice = ?`
+	const data = [guildId, messageId, voteName]
 	const [result] = await bdd.execute(sql, data)
 	return result[0][alias]
 }
@@ -55,8 +55,9 @@ export default {
 		// Vérification si le membre a déjà voté
 		let vote = null
 		try {
-			const sql = 'SELECT * FROM votes WHERE memberId = ? AND messageId = ?'
-			const data = [interaction.user.id, interaction.message.id]
+			const sql =
+				'SELECT id, choice AS vote FROM poll_votes WHERE guild_id = ? AND user_id = ? AND message_id = ?'
+			const data = [interaction.guildId, interaction.user.id, interaction.message.id]
 			const [result] = await bdd.execute(sql, data)
 			vote = result[0] ?? null
 		} catch (error) {
@@ -68,30 +69,20 @@ export default {
 
 		// Création ou modification du vote en base de données
 		try {
-			if (vote) {
-				const sql =
-					'UPDATE votes SET vote = ?, editedAt = ? WHERE messageId = ? AND memberId = ?'
-				const data = [
-					interaction.customId,
-					Math.round(Date.now() / 1000),
-					interaction.message.id,
-					interaction.user.id,
-				]
+			const sql = `INSERT INTO poll_votes
+				(guild_id, message_id, user_id, choice, created_at, updated_at)
+			 VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP(3), NULL)
+			 ON DUPLICATE KEY UPDATE
+				choice = VALUES(choice),
+				updated_at = CURRENT_TIMESTAMP(3)`
+			const data = [
+				interaction.guildId,
+				interaction.message.id,
+				interaction.user.id,
+				interaction.customId,
+			]
 
-				await bdd.execute(sql, data)
-			} else {
-				const sql =
-					'INSERT INTO votes (messageId, memberId, vote, createdAt, editedAt) VALUES (?, ?, ?, ?, ?)'
-				const data = [
-					interaction.message.id,
-					interaction.user.id,
-					interaction.customId,
-					Math.round(Date.now() / 1000),
-					null,
-				]
-
-				await bdd.execute(sql, data)
-			}
+			await bdd.execute(sql, data)
 		} catch (error) {
 			console.error(error)
 			return interaction.editReply({
@@ -108,9 +99,9 @@ export default {
 
 		try {
 			;[nbYes, nbWait, nbNo] = await Promise.all([
-				countVotes(bdd, interaction.message.id, 'yes', 'nbYes'),
-				countVotes(bdd, interaction.message.id, 'wait', 'nbWait'),
-				countVotes(bdd, interaction.message.id, 'no', 'nbNo'),
+				countVotes(bdd, interaction.guildId, interaction.message.id, 'yes', 'nbYes'),
+				countVotes(bdd, interaction.guildId, interaction.message.id, 'wait', 'nbWait'),
+				countVotes(bdd, interaction.guildId, interaction.message.id, 'no', 'nbNo'),
 			])
 		} catch (error) {
 			console.error(error)

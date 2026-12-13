@@ -75,8 +75,14 @@ export default {
 
 		try {
 			const [[configResult], [configDescResult]] = await Promise.all([
-				bdd.execute('SELECT * FROM forms WHERE name = ?', ['config']),
-				bdd.execute('SELECT * FROM forms WHERE name = ?', ['configDescription']),
+				bdd.execute(
+					'SELECT content FROM message_templates WHERE guild_id = ? AND template_key = ?',
+					[interaction.guildId, 'config'],
+				),
+				bdd.execute(
+					'SELECT content FROM message_templates WHERE guild_id = ? AND template_key = ?',
+					[interaction.guildId, 'configDescription'],
+				),
 			])
 
 			config = configResult?.[0]?.content ?? ''

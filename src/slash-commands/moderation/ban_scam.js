@@ -6,6 +6,7 @@ import {
 	MessageFlags,
 } from 'discord.js'
 import { convertDateForDiscord, diffDate } from '../../util/util.js'
+import { ensureTargetHierarchy } from '../../core/permissions.js'
 
 export default {
 	contextMenu: new ContextMenuCommandBuilder()
@@ -35,11 +36,9 @@ export default {
 			})
 		}
 
-		// On ne peut pas se ban soi-même
-		if (member.user.id === interaction.user.id) {
-			return interaction.editReply({
-				content: 'Tu ne peux pas te bannir toi-même 😕',
-			})
+		const hierarchy = ensureTargetHierarchy({ interaction, targetMember: member })
+		if (!hierarchy.allowed) {
+			return interaction.editReply({ content: hierarchy.reason })
 		}
 
 		// Vérification si le bot peut bannir ce membre

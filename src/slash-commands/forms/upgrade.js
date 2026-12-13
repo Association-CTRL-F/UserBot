@@ -75,8 +75,14 @@ export default {
 
 		try {
 			const [[upgradeResult], [upgradeDescResult]] = await Promise.all([
-				bdd.execute('SELECT * FROM forms WHERE name = ?', ['upgrade']),
-				bdd.execute('SELECT * FROM forms WHERE name = ?', ['upgradeDescription']),
+				bdd.execute(
+					'SELECT content FROM message_templates WHERE guild_id = ? AND template_key = ?',
+					[interaction.guildId, 'upgrade'],
+				),
+				bdd.execute(
+					'SELECT content FROM message_templates WHERE guild_id = ? AND template_key = ?',
+					[interaction.guildId, 'upgradeDescription'],
+				),
 			])
 
 			upgrade = upgradeResult?.[0]?.content ?? ''

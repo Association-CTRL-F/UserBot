@@ -28,8 +28,8 @@ const handleLeave = async (oldState, client) => {
 		client.voiceManager.delete(oldState.channelId)
 
 		try {
-			const sql = 'DELETE FROM vocal WHERE channelId = ?'
-			const data = [oldChannel.id]
+			const sql = 'DELETE FROM temporary_voice_channels WHERE guild_id = ? AND channel_id = ?'
+			const data = [oldState.guild.id, oldChannel.id]
 			await bdd.execute(sql, data)
 		} catch (error) {
 			console.log(
@@ -102,8 +102,9 @@ const handleJoin = async (newState) => {
 		}
 
 		try {
-			const sql = 'INSERT INTO vocal (channelId) VALUES (?)'
-			const data = [createdChannel.id]
+			const sql =
+				'INSERT INTO temporary_voice_channels (guild_id, channel_id, owner_user_id) VALUES (?, ?, ?)'
+			const data = [newState.guild.id, createdChannel.id, member.id]
 			await bdd.execute(sql, data)
 		} catch (error) {
 			console.log(

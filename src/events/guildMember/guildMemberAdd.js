@@ -6,7 +6,6 @@ import {
 } from '../../util/util.js'
 import { readFile } from 'fs/promises'
 import { PermissionsBitField, EmbedBuilder, RESTJSONErrorCodes } from 'discord.js'
-import { restoreMuteForMember, getUnmuteMessage } from '../client/mutesLoader.js'
 
 const removeBotReactions = async (reactions) =>
 	Promise.all(reactions.map((reaction) => reaction.remove().catch(() => null)))
@@ -31,70 +30,24 @@ export default async (guildMember, client) => {
 		return
 	}
 
-	// Restauration éventuelle d'un mute actif
+	// Restauration éventuelle d'un mute actif depuis le stockage durable
 	try {
-		const sqlMute = 'SELECT * FROM mute WHERE discordID = ? ORDER BY timestampEnd DESC'
-		const dataMute = [guildMember.id]
-		const [muteRows] = await bdd.execute(sqlMute, dataMute)
-
-		if (muteRows?.length) {
-			const unmuteDM = await getUnmuteMessage(bdd)
-			const now = Math.round(Date.now() / 1000)
-			let restored = false
-
-			for (const mutedMember of muteRows) {
-				const timestampEnd = Number.parseInt(mutedMember.timestampEnd, 10)
-
-				if (Number.isNaN(timestampEnd)) {
-					try {
-						const sqlDelete =
-							'DELETE FROM mute WHERE discordID = ? AND timestampEnd = ?'
-						const dataDelete = [guildMember.id, mutedMember.timestampEnd]
-						await bdd.execute(sqlDelete, dataDelete)
-					} catch (error) {
-						console.error(error)
-					}
-					continue
-				}
-
-				// On nettoie les éventuelles lignes expirées
-				if (timestampEnd <= now) {
-					try {
-						const sqlDelete =
-							'DELETE FROM mute WHERE discordID = ? AND timestampEnd = ?'
-						const dataDelete = [guildMember.id, mutedMember.timestampEnd]
-						await bdd.execute(sqlDelete, dataDelete)
-					} catch (error) {
-						console.error(error)
-					}
-					continue
-				}
-
-				// On ne restaure qu'un seul mute actif
-				if (!restored) {
-					restored = await restoreMuteForMember({
-						client,
-						bdd,
-						guild,
-						member: guildMember,
-						mutedMember,
-						unmuteDM,
-					})
-					continue
-				}
-
-				// Si plusieurs lignes actives existent par erreur, on supprime les doublons
-				try {
-					const sqlDelete = 'DELETE FROM mute WHERE discordID = ? AND timestampEnd = ?'
-					const dataDelete = [guildMember.id, mutedMember.timestampEnd]
-					await bdd.execute(sqlDelete, dataDelete)
-				} catch (error) {
-					console.error(error)
-				}
-			}
+		const [rows] = await bdd.execute(
+			`SELECT * FROM moderation_mutes WHERE guild_id = ? AND user_id = ? AND status = 'active' AND ends_at > UTC_TIMESTAMP(3) LIMIT 1`,
+			[guild.id, guildMember.id],
+		)
+		if (
+			rows[0] &&
+			client.config.guild.roles.MUTED_ROLE_ID &&
+			!guildMember.roles.cache.has(client.config.guild.roles.MUTED_ROLE_ID)
+		) {
+			await guildMember.roles.add(
+				client.config.guild.roles.MUTED_ROLE_ID,
+				'Restauration automatique du mute actif',
+			)
 		}
 	} catch (error) {
-		console.error(error)
+		client.logger?.error?.({ error, userId: guildMember.id }, 'Mute restoration failed')
 	}
 
 	// Acquisition du salon de logs join-leave
@@ -232,8 +185,9 @@ export default async (guildMember, client) => {
 	// Acquisition du message de bannissement
 	let banDM = ''
 	try {
-		const sqlSelectBan = 'SELECT * FROM forms WHERE name = ?'
-		const dataSelectBan = ['ban']
+		const sqlSelectBan =
+			'SELECT content FROM message_templates WHERE guild_id = ? AND template_key = ?'
+		const dataSelectBan = [guild.id, 'ban']
 		const [resultSelectBan] = await bdd.execute(sqlSelectBan, dataSelectBan)
 
 		if (!resultSelectBan?.[0]?.content) {

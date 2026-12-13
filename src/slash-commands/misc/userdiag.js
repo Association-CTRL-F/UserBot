@@ -36,8 +36,9 @@ export default {
 		// Acquisition du message
 		let userdiagMessage = ''
 		try {
-			const sql = 'SELECT content FROM commands WHERE name = ?'
-			const data = ['userdiag']
+			const sql =
+				'SELECT content FROM custom_commands WHERE guild_id = ? AND command_name = ?'
+			const data = [interaction.guildId, 'userdiag']
 			const [result] = await bdd.execute(sql, data)
 
 			userdiagMessage = result?.[0]?.content ?? ''

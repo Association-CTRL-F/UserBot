@@ -1,64 +1,39 @@
 import { readdir } from 'node:fs/promises'
-import { REST, Routes } from 'discord.js'
 import { removeFileExtension } from '../util/util.js'
+import { applyDefaultPermissions } from '../core/permissions.js'
+import { logger } from '../core/logger.js'
 
-export default async (client) => {
-	const clientId = client.user?.id
-	if (!clientId) {
-		console.error("Impossible d'enregistrer les commandes : client.user.id introuvable")
-		return
-	}
+export const loadSlashCommands = async (client) => {
+	const commandDirectories = (await readdir('./src/slash-commands', { withFileTypes: true }))
+		.filter((entry) => entry.isDirectory())
+		.map((entry) => entry.name)
+	const payload = []
 
-	const rest = new REST({ version: '10' }).setToken(client.token)
-
-	// Dossier des commandes
-	const commandsDir = (await readdir('./src/slash-commands')).filter(
-		(dir) => !dir.endsWith('.js'),
-	)
-
-	const commandsNested = await Promise.all(
-		commandsDir.map(async (commandCategory) => {
-			const commandFiles = (await readdir(`./src/slash-commands/${commandCategory}`)).filter(
-				(file) => file.endsWith('.js'),
+	for (const category of commandDirectories) {
+		const files = (await readdir(`./src/slash-commands/${category}`)).filter((file) =>
+			file.endsWith('.js'),
+		)
+		client.commandsCategories.set(category, files.map(removeFileExtension))
+		for (const file of files) {
+			const command = applyDefaultPermissions(
+				(await import(`../slash-commands/${category}/${file}`)).default,
 			)
-
-			// Ajout dans la map
-			client.commandsCategories.set(commandCategory, commandFiles.map(removeFileExtension))
-
-			return Promise.all(
-				commandFiles.map(async (commandFile) => {
-					const command = (
-						await import(`../slash-commands/${commandCategory}/${commandFile}`)
-					).default
-
-					const datas = []
-
-					if (command.data) {
-						client.commands.set(command.data.name, command)
-						datas.push(command.data.toJSON())
-					}
-
-					if (command.contextMenu) {
-						client.contextmenus.set(command.contextMenu.name, command)
-						datas.push(command.contextMenu.toJSON())
-					}
-
-					return datas
-				}),
-			)
-		}),
-	)
-
-	const commands = commandsNested.flat(2)
-
-	try {
-		await rest.put(Routes.applicationCommands(clientId), {
-			body: commands,
-		})
-
-		console.log(`Slash commands ✅ (${commands.length} enregistrées)`)
-	} catch (error) {
-		console.log('Slash commands ❌')
-		console.error(error)
+			if (command.data) {
+				if (client.commands.has(command.data.name))
+					throw new Error(`Commande dupliquée : ${command.data.name}`)
+				client.commands.set(command.data.name, command)
+				payload.push(command.data.toJSON())
+			}
+			if (command.contextMenu) {
+				if (client.contextmenus.has(command.contextMenu.name))
+					throw new Error(`Menu dupliqué : ${command.contextMenu.name}`)
+				client.contextmenus.set(command.contextMenu.name, command)
+				payload.push(command.contextMenu.toJSON())
+			}
+		}
 	}
+	logger.info({ count: payload.length }, 'Slash commands loaded')
+	return payload
 }
+
+export default loadSlashCommands

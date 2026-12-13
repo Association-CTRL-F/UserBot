@@ -62,7 +62,7 @@ export default {
 								.setLabel('Nom de la commande')
 								.setStyle(TextInputStyle.Short)
 								.setMinLength(1)
-								.setMaxLength(255)
+								.setMaxLength(100)
 								.setRequired(true),
 						),
 						new ActionRowBuilder().addComponents(
@@ -107,8 +107,9 @@ export default {
 				let commandBdd = null
 
 				try {
-					const sql = 'SELECT * FROM commands WHERE name = ?'
-					const data = [nom]
+					const sql =
+						'SELECT id, command_name AS name, aliases, is_active AS active, content, button_label AS textLinkButton, button_url AS linkButton, created_by AS author, UNIX_TIMESTAMP(created_at) AS createdAt, updated_by AS lastModificationBy, UNIX_TIMESTAMP(updated_at) AS lastModificationAt, use_count AS numberOfUses FROM custom_commands WHERE guild_id = ? AND command_name = ?'
+					const data = [interaction.guildId, nom]
 					const [result] = await bdd.execute(sql, data)
 					commandBdd = result[0] ?? null
 				} catch (error) {
@@ -138,7 +139,7 @@ export default {
 								.setStyle(TextInputStyle.Short)
 								.setValue(commandBdd.name)
 								.setMinLength(1)
-								.setMaxLength(255)
+								.setMaxLength(100)
 								.setRequired(true),
 						),
 						new ActionRowBuilder().addComponents(
@@ -192,8 +193,9 @@ export default {
 				let commandBdd = null
 
 				try {
-					const sql = 'SELECT * FROM commands WHERE name = ?'
-					const data = [nom]
+					const sql =
+						'SELECT id, command_name AS name, aliases, is_active AS active, content, button_label AS textLinkButton, button_url AS linkButton, created_by AS author, UNIX_TIMESTAMP(created_at) AS createdAt, updated_by AS lastModificationBy, UNIX_TIMESTAMP(updated_at) AS lastModificationAt, use_count AS numberOfUses FROM custom_commands WHERE guild_id = ? AND command_name = ?'
+					const data = [interaction.guildId, nom]
 					const [result] = await bdd.execute(sql, data)
 					commandBdd = result[0] ?? null
 				} catch (error) {
@@ -213,8 +215,9 @@ export default {
 				}
 
 				try {
-					const sql = 'DELETE FROM commands WHERE name = ?'
-					const data = [nom]
+					const sql =
+						'DELETE FROM custom_commands WHERE guild_id = ? AND command_name = ?'
+					const data = [interaction.guildId, nom]
 					await bdd.execute(sql, data)
 				} catch (error) {
 					console.error(error)

@@ -20,8 +20,9 @@ export default {
 		// Vérification si le formulaire existe
 		let form = null
 		try {
-			const sql = 'SELECT * FROM forms WHERE name = ?'
-			const data = [nom]
+			const sql =
+				'SELECT id, template_key AS name, content FROM message_templates WHERE guild_id = ? AND template_key = ?'
+			const data = [modal.guildId, nom]
 			const [result] = await bdd.execute(sql, data)
 			form = result[0] ?? null
 		} catch (error) {
@@ -41,8 +42,9 @@ export default {
 
 		// Mise à jour du formulaire en base de données
 		try {
-			const sql = 'UPDATE forms SET content = ? WHERE name = ?'
-			const data = [contenu, nom]
+			const sql =
+				'UPDATE message_templates SET content = ?, updated_by = ?, updated_at = CURRENT_TIMESTAMP(3) WHERE guild_id = ? AND template_key = ?'
+			const data = [contenu, modal.user.id, modal.guildId, nom]
 
 			await bdd.execute(sql, data)
 		} catch (error) {

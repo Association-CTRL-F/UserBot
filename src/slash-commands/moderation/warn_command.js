@@ -72,8 +72,9 @@ export default {
 		// Lecture du message d'avertissement
 		let warnDM = ''
 		try {
-			const sqlSelectWarn = 'SELECT * FROM forms WHERE name = ?'
-			const dataSelectWarn = ['warn']
+			const sqlSelectWarn =
+				'SELECT content FROM message_templates WHERE guild_id = ? AND template_key = ?'
+			const dataSelectWarn = [interaction.guildId, 'warn']
 			const [resultSelectWarn] = await bdd.execute(sqlSelectWarn, dataSelectWarn)
 
 			warnDM = resultSelectWarn?.[0]?.content ?? ''

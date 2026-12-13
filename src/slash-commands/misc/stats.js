@@ -24,8 +24,9 @@ export default {
 				let commands = []
 
 				try {
-					const sql = 'SELECT * FROM commands ORDER BY numberOfUses DESC'
-					const [result] = await bdd.execute(sql)
+					const sql =
+						'SELECT id, command_name AS name, aliases, is_active AS active, content, button_label AS textLinkButton, button_url AS linkButton, created_by AS author, UNIX_TIMESTAMP(created_at) AS createdAt, updated_by AS lastModificationBy, UNIX_TIMESTAMP(updated_at) AS lastModificationAt, use_count AS numberOfUses FROM custom_commands WHERE guild_id = ? ORDER BY use_count DESC'
+					const [result] = await bdd.execute(sql, [interaction.guildId])
 					commands = result ?? []
 				} catch (error) {
 					console.error(error)

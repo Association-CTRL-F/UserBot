@@ -242,20 +242,6 @@ export const displayNameAndID = (guildMember, user = guildMember?.user) => {
 }
 
 /**
- * Ferme proprement l'application
- * @param {'SIGINT' | 'SIGTERM'} signal
- * @param {import('discord.js').Client} client
- */
-export const closeGracefully = (signal, client) => {
-	console.log(`Received signal to terminate : ${signal}`)
-
-	client.destroy()
-	console.log('Discord client successfully destroyed')
-
-	process.exit(0)
-}
-
-/**
  * Convertit une date au format timestamp Discord
  * @param {Date | number | string} date
  * @param {boolean} relative

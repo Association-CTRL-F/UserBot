@@ -1,412 +1,200 @@
-import { SlashCommandBuilder, EmbedBuilder, ButtonStyle, MessageFlags } from 'discord.js'
-import { convertDateForDiscord } from '../../util/util.js'
+import { ButtonStyle, MessageFlags, SlashCommandBuilder } from 'discord.js'
 import { Pagination } from 'pagination.djs'
 import ms from 'ms'
+import { ReminderRepository } from '../../repositories/reminderRepository.js'
+import { convertDateForDiscord } from '../../util/util.js'
 
-const MAX_TIMEOUT_MS = 2_147_483_647
+const parseDuration = (value, { allowEmpty = false } = {}) => {
+	if (!value && allowEmpty) return null
+	const duration = ms(value || '')
+	if (!Number.isFinite(duration) || duration <= 0) return undefined
+	return duration
+}
 
-const scheduleReminder = ({ client, bdd, reminder, delayMs }) =>
-	globalThis.setTimeout(async () => {
-		try {
-			const sql = 'DELETE FROM reminders WHERE id = ? AND discordID = ?'
-			const data = [reminder.id, reminder.discordID]
-			const [result] = await bdd.execute(sql, data)
-
-			// Si le rappel a déjà été supprimé / modifié, on n'envoie rien
-			if (result.affectedRows !== 1) return
-
-			if (reminder.private) {
-				const user = await client.users.fetch(reminder.discordID).catch(() => null)
-				if (!user) return
-
-				const embed = new EmbedBuilder()
-					.setColor('#C27C0E')
-					.setTitle('Rappel')
-					.setDescription(reminder.reminder)
-
-				await user.send({ embeds: [embed] }).catch(console.error)
-				return
-			}
-
-			const channel = await client.channels.fetch(reminder.channel).catch(() => null)
-			if (!channel?.isTextBased()) return
-
-			await channel
-				.send({
-					content: `Rappel pour <@${reminder.discordID}> : ${reminder.reminder}`,
-				})
-				.catch(console.error)
-		} catch (error) {
-			console.error(error)
-		}
-	}, delayMs)
+const parseId = (value) => {
+	const id = Number(value)
+	return Number.isSafeInteger(id) && id > 0 ? id : null
+}
 
 export default {
 	data: new SlashCommandBuilder()
 		.setName('remind')
-		.setDescription('Gère les rappels')
-		.addSubcommand((subcommand) =>
-			subcommand.setName('view').setDescription('Voir la liste de ses rappels'),
-		)
-		.addSubcommand((subcommand) =>
-			subcommand
+		.setDescription('Gère les rappels durables, y compris après un redémarrage')
+		.addSubcommand((sub) => sub.setName('view').setDescription('Affiche tes rappels actifs'))
+		.addSubcommand((sub) =>
+			sub
 				.setName('create')
 				.setDescription('Crée un rappel')
 				.addStringOption((option) =>
 					option
 						.setName('temps')
-						.setDescription(
-							"Temps avant le rappel (précisez l'unité de temps en minutes / heures / jours : 1m, 2h, 3d)",
-						)
+						.setDescription('Délai : 10m, 2h, 30d, 1y…')
 						.setRequired(true),
-				)
-				.addStringOption((option) =>
-					option.setName('rappel').setDescription('Rappel').setRequired(true),
-				)
-				.addBooleanOption((option) =>
-					option.setName('private').setDescription('En privé ?').setRequired(true),
-				),
-		)
-		.addSubcommand((subcommand) =>
-			subcommand
-				.setName('edit')
-				.setDescription('Modifie un rappel')
-				.addStringOption((option) =>
-					option.setName('id').setDescription('ID du rappel').setRequired(true),
 				)
 				.addStringOption((option) =>
 					option
-						.setName('temps')
-						.setDescription(
-							"Temps avant le rappel (précisez l'unité de temps en minutes / heures / jours : 1m, 2h, 3d)",
-						)
+						.setName('rappel')
+						.setDescription('Texte du rappel')
+						.setMaxLength(1500)
+						.setRequired(true),
+				)
+				.addBooleanOption((option) =>
+					option
+						.setName('private')
+						.setDescription('Envoyer en message privé')
 						.setRequired(true),
 				)
 				.addStringOption((option) =>
-					option.setName('rappel').setDescription('Rappel').setRequired(true),
-				)
-				.addBooleanOption((option) =>
-					option.setName('private').setDescription('En privé ?').setRequired(true),
+					option
+						.setName('repetition')
+						.setDescription(
+							'Répétition facultative : 1d, 1w, 1mois non accepté ; utilise 30d',
+						),
 				),
 		)
-		.addSubcommand((subcommand) =>
-			subcommand
+		.addSubcommand((sub) =>
+			sub
+				.setName('edit')
+				.setDescription('Modifie un rappel')
+				.addIntegerOption((option) =>
+					option
+						.setName('id')
+						.setDescription('ID du rappel')
+						.setMinValue(1)
+						.setRequired(true),
+				)
+				.addStringOption((option) =>
+					option.setName('temps').setDescription('Nouveau délai').setRequired(true),
+				)
+				.addStringOption((option) =>
+					option
+						.setName('rappel')
+						.setDescription('Nouveau texte')
+						.setMaxLength(1500)
+						.setRequired(true),
+				)
+				.addBooleanOption((option) =>
+					option
+						.setName('private')
+						.setDescription('Envoyer en message privé')
+						.setRequired(true),
+				)
+				.addStringOption((option) =>
+					option
+						.setName('repetition')
+						.setDescription('Répétition facultative ; "off" pour désactiver'),
+				),
+		)
+		.addSubcommand((sub) =>
+			sub
 				.setName('del')
 				.setDescription('Supprime un rappel')
-				.addStringOption((option) =>
-					option.setName('id').setDescription('ID du rappel').setRequired(true),
+				.addIntegerOption((option) =>
+					option
+						.setName('id')
+						.setDescription('ID du rappel')
+						.setMinValue(1)
+						.setRequired(true),
 				),
 		),
 
 	interaction: async (interaction, client) => {
-		const bdd = client.config.db.pools.userbot
-		if (!bdd) {
+		const repository = new ReminderRepository(client.config.db.pools.userbot)
+		const guildId = interaction.guildId || client.config.guild.GUILD_ID
+		const subcommand = interaction.options.getSubcommand()
+
+		if (subcommand === 'view') {
+			const reminders = await repository.listByUser(guildId, interaction.user.id)
+			if (!reminders.length)
+				return interaction.reply({
+					content: "Tu n'as aucun rappel actif.",
+					flags: MessageFlags.Ephemeral,
+				})
+			const fields = reminders.map((item) => ({
+				name: `Rappel #${item.id} — ${item.status}`,
+				value: `${item.content}\nÉchéance : ${convertDateForDiscord(item.due_at)}${item.recurrence_seconds ? `\nRécurrent toutes les ${item.recurrence_seconds} secondes` : ''}${item.last_error ? `\nDernière erreur : ${String(item.last_error).slice(0, 200)}` : ''}`,
+			}))
+			const pagination = new Pagination(interaction, {
+				firstEmoji: '⏮',
+				prevEmoji: '◀️',
+				nextEmoji: '▶️',
+				lastEmoji: '⏭',
+				limit: 5,
+				idle: 120000,
+				ephemeral: true,
+				buttonStyle: ButtonStyle.Secondary,
+				loop: false,
+			})
+			pagination
+				.setTitle('Mes rappels')
+				.setColor('#C27C0E')
+				.setFields(fields)
+				.setFooter({ text: 'Page : {pageNumber} / {totalPages}' })
+				.paginateFields(true)
+			return pagination.render()
+		}
+
+		if (subcommand === 'create' || subcommand === 'edit') {
+			const durationMs = parseDuration(interaction.options.getString('temps', true))
+			if (!durationMs)
+				return interaction.reply({
+					content: 'Le délai est invalide.',
+					flags: MessageFlags.Ephemeral,
+				})
+			const recurrenceInput = interaction.options.getString('repetition')
+			const recurrenceMs =
+				recurrenceInput && recurrenceInput.toLowerCase() !== 'off'
+					? parseDuration(recurrenceInput)
+					: null
+			if (recurrenceInput && recurrenceInput.toLowerCase() !== 'off' && !recurrenceMs)
+				return interaction.reply({
+					content: 'La répétition est invalide.',
+					flags: MessageFlags.Ephemeral,
+				})
+			if (recurrenceMs && recurrenceMs < 60_000)
+				return interaction.reply({
+					content: "La répétition minimale est d'une minute.",
+					flags: MessageFlags.Ephemeral,
+				})
+			const content = interaction.options.getString('rappel', true).trim()
+			const privateDelivery = interaction.options.getBoolean('private', true)
+			const dueAt = new Date(Date.now() + durationMs)
+			const payload = {
+				guildId,
+				userId: interaction.user.id,
+				channelId: interaction.channelId,
+				content,
+				dueAt,
+				privateDelivery,
+				recurrenceSeconds: recurrenceMs ? Math.round(recurrenceMs / 1000) : null,
+			}
+
+			let id
+			if (subcommand === 'create') id = await repository.create(payload)
+			else {
+				id = parseId(interaction.options.getInteger('id', true))
+				const updated = await repository.updateOwned({ ...payload, id })
+				if (!updated)
+					return interaction.reply({
+						content: "Ce rappel n'existe pas ou ne t'appartient pas.",
+						flags: MessageFlags.Ephemeral,
+					})
+			}
 			return interaction.reply({
-				content: 'Une erreur est survenue lors de la connexion à la base de données 😕',
-				flags: MessageFlags.Ephemeral,
+				content: `Rappel #${id} enregistré pour ${convertDateForDiscord(dueAt)}${recurrenceMs ? ' et configuré comme récurrent' : ''}.`,
+				flags: privateDelivery ? MessageFlags.Ephemeral : undefined,
 			})
 		}
 
-		switch (interaction.options.getSubcommand()) {
-			case 'view': {
-				let reminders = []
-
-				try {
-					const sql =
-						'SELECT * FROM reminders WHERE discordID = ? ORDER BY timestampEnd ASC'
-					const data = [interaction.user.id]
-					const [result] = await bdd.execute(sql, data)
-					reminders = result ?? []
-				} catch (error) {
-					console.error(error)
-					return interaction.reply({
-						content:
-							'Une erreur est survenue lors de la récupération des rappels en base de données 😕',
-						flags: MessageFlags.Ephemeral,
-					})
-				}
-
-				if (!reminders.length) {
-					return interaction.reply({
-						content: "Aucun rappel n'a été créé 😕",
-						flags: MessageFlags.Ephemeral,
-					})
-				}
-
-				const fieldsEmbedView = reminders.map((reminder) => ({
-					name: `Rappel #${reminder.id}`,
-					value: `Message : ${reminder.reminder}\nDate : ${convertDateForDiscord(
-						reminder.timestampEnd * 1000,
-					)}`,
-				}))
-
-				const paginationView = new Pagination(interaction, {
-					firstEmoji: '⏮',
-					prevEmoji: '◀️',
-					nextEmoji: '▶️',
-					lastEmoji: '⏭',
-					limit: 5,
-					idle: 120000,
-					ephemeral: true,
-					prevDescription: '',
-					postDescription: '',
-					buttonStyle: ButtonStyle.Secondary,
-					loop: false,
-				})
-
-				paginationView.setTitle('Mes rappels')
-				paginationView.setDescription(`**Total : ${reminders.length}**`)
-				paginationView.setColor('#C27C0E')
-				paginationView.setFields(fieldsEmbedView)
-				paginationView.setFooter({ text: 'Page : {pageNumber} / {totalPages}' })
-				paginationView.paginateFields(true)
-
-				return paginationView.render()
-			}
-
-			case 'create': {
-				const temps = interaction.options.getString('temps')
-				const rappel = interaction.options.getString('rappel').trim()
-				const prive = interaction.options.getBoolean('private')
-
-				const durationMs = ms(temps)
-				if (!Number.isFinite(durationMs) || durationMs <= 0) {
-					return interaction.reply({
-						content: 'Le délai est invalide 😬',
-						flags: MessageFlags.Ephemeral,
-					})
-				}
-
-				if (durationMs > MAX_TIMEOUT_MS) {
-					return interaction.reply({
-						content: 'Le délai est trop grand : supérieur à 24 jours 😬',
-						flags: MessageFlags.Ephemeral,
-					})
-				}
-
-				const timestampEnd = Math.round((Date.now() + durationMs) / 1000)
-
-				let insertId = null
-				try {
-					const sql =
-						'INSERT INTO reminders (discordID, reminder, timestampEnd, channel, private, timeoutId) VALUES (?, ?, ?, ?, ?, ?)'
-					const data = [
-						interaction.user.id,
-						rappel,
-						timestampEnd,
-						interaction.channel.id,
-						prive ? 1 : 0,
-						null,
-					]
-					const [result] = await bdd.execute(sql, data)
-					insertId = result.insertId
-				} catch (error) {
-					console.error(error)
-					return interaction.reply({
-						content:
-							'Une erreur est survenue lors de la création du rappel en base de données 😬',
-						flags: MessageFlags.Ephemeral,
-					})
-				}
-
-				const timeout = scheduleReminder({
-					client,
-					bdd,
-					reminder: {
-						id: insertId,
-						discordID: interaction.user.id,
-						reminder: rappel,
-						timestampEnd,
-						channel: interaction.channel.id,
-						private: prive ? 1 : 0,
-					},
-					delayMs: durationMs,
-				})
-
-				try {
-					const sql = 'UPDATE reminders SET timeoutId = ? WHERE id = ?'
-					const data = [Number(timeout), insertId]
-					await bdd.execute(sql, data)
-				} catch (error) {
-					console.error(error)
-				}
-
-				return interaction.reply({
-					content: `Rappel créé 👌\nRappel : ${rappel}\nProgrammé le ${convertDateForDiscord(
-						timestampEnd * 1000,
-					)}`,
-					ephemeral: prive,
-				})
-			}
-
-			case 'edit': {
-				const id = interaction.options.getString('id')
-				const temps = interaction.options.getString('temps')
-				const rappel = interaction.options.getString('rappel').trim()
-				const prive = interaction.options.getBoolean('private')
-
-				let fetchReminder = null
-				try {
-					const sql = 'SELECT * FROM reminders WHERE id = ?'
-					const data = [id]
-					const [result] = await bdd.execute(sql, data)
-					fetchReminder = result[0] ?? null
-				} catch (error) {
-					console.error(error)
-					return interaction.reply({
-						content:
-							'Une erreur est survenue lors de la modification du rappel en base de données 😬',
-						flags: MessageFlags.Ephemeral,
-					})
-				}
-
-				if (!fetchReminder) {
-					return interaction.reply({
-						content: "Ce rappel n'existe pas 😬",
-						flags: MessageFlags.Ephemeral,
-					})
-				}
-
-				if (fetchReminder.discordID !== interaction.user.id) {
-					return interaction.reply({
-						content: "Ce rappel ne t'appartient pas 😬",
-						flags: MessageFlags.Ephemeral,
-					})
-				}
-
-				const durationMs = ms(temps)
-				if (!Number.isFinite(durationMs) || durationMs <= 0) {
-					return interaction.reply({
-						content: 'Le délai est invalide 😬',
-						flags: MessageFlags.Ephemeral,
-					})
-				}
-
-				if (durationMs > MAX_TIMEOUT_MS) {
-					return interaction.reply({
-						content: 'Le délai est trop grand : supérieur à 24 jours 😬',
-						flags: MessageFlags.Ephemeral,
-					})
-				}
-
-				if (fetchReminder.timeoutId !== null) {
-					clearTimeout(Number(fetchReminder.timeoutId))
-				}
-
-				const timestampEnd = Math.round((Date.now() + durationMs) / 1000)
-
-				try {
-					const sql =
-						'UPDATE reminders SET reminder = ?, timestampEnd = ?, channel = ?, private = ?, timeoutId = ? WHERE id = ?'
-					const data = [
-						rappel,
-						timestampEnd,
-						interaction.channel.id,
-						prive ? 1 : 0,
-						null,
-						fetchReminder.id,
-					]
-					await bdd.execute(sql, data)
-				} catch (error) {
-					console.error(error)
-					return interaction.reply({
-						content:
-							'Une erreur est survenue lors de la modification du rappel en base de données 😬',
-						flags: MessageFlags.Ephemeral,
-					})
-				}
-
-				const timeout = scheduleReminder({
-					client,
-					bdd,
-					reminder: {
-						id: fetchReminder.id,
-						discordID: interaction.user.id,
-						reminder: rappel,
-						timestampEnd,
-						channel: interaction.channel.id,
-						private: prive ? 1 : 0,
-					},
-					delayMs: durationMs,
-				})
-
-				try {
-					const sql = 'UPDATE reminders SET timeoutId = ? WHERE id = ?'
-					const data = [Number(timeout), fetchReminder.id]
-					await bdd.execute(sql, data)
-				} catch (error) {
-					console.error(error)
-				}
-
-				return interaction.reply({
-					content: `Rappel modifié 👌\nRappel : ${rappel}\nProgrammé le ${convertDateForDiscord(
-						timestampEnd * 1000,
-					)}`,
-					ephemeral: prive,
-				})
-			}
-
-			case 'del': {
-				const id = interaction.options.getString('id')
-
-				let fetchReminder = null
-				try {
-					const sql = 'SELECT * FROM reminders WHERE id = ?'
-					const data = [id]
-					const [result] = await bdd.execute(sql, data)
-					fetchReminder = result[0] ?? null
-				} catch (error) {
-					console.error(error)
-					return interaction.reply({
-						content:
-							'Une erreur est survenue lors de la suppression du rappel en base de données 😬',
-						flags: MessageFlags.Ephemeral,
-					})
-				}
-
-				if (!fetchReminder) {
-					return interaction.reply({
-						content: "Le rappel n'existe pas 😬",
-						flags: MessageFlags.Ephemeral,
-					})
-				}
-
-				if (fetchReminder.discordID !== interaction.user.id) {
-					return interaction.reply({
-						content: "Ce rappel ne t'appartient pas 😬",
-						flags: MessageFlags.Ephemeral,
-					})
-				}
-
-				try {
-					const sql = 'DELETE FROM reminders WHERE id = ? AND discordID = ?'
-					const data = [id, interaction.user.id]
-					const [result] = await bdd.execute(sql, data)
-
-					if (fetchReminder.timeoutId !== null) {
-						clearTimeout(Number(fetchReminder.timeoutId))
-					}
-
-					if (result.affectedRows === 1) {
-						return interaction.reply({
-							content: 'Le rappel a bien été supprimé 👌',
-							flags: MessageFlags.Ephemeral,
-						})
-					}
-				} catch (error) {
-					console.error(error)
-					return interaction.reply({
-						content:
-							'Une erreur est survenue lors de la suppression du rappel en base de données 😬',
-						flags: MessageFlags.Ephemeral,
-					})
-				}
-
-				return interaction.reply({
-					content: "Le rappel n'existe pas 😬",
-					flags: MessageFlags.Ephemeral,
-				})
-			}
+		if (subcommand === 'del') {
+			const id = interaction.options.getInteger('id', true)
+			const deleted = await repository.deleteOwned(id, guildId, interaction.user.id)
+			return interaction.reply({
+				content: deleted
+					? 'Rappel supprimé.'
+					: "Ce rappel n'existe pas ou ne t'appartient pas.",
+				flags: MessageFlags.Ephemeral,
+			})
 		}
 	},
 }

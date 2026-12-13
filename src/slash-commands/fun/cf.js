@@ -20,8 +20,9 @@ export default {
 		// Vérification si l'utilisateur a le "trucage" actif
 		let hasForcedEdge = false
 		try {
-			const sql = 'SELECT COUNT(*) AS total FROM cf WHERE discordID = ? AND active = 1'
-			const data = [interaction.user.id]
+			const sql =
+				'SELECT COUNT(*) AS total FROM cf_profiles WHERE guild_id = ? AND user_id = ? AND is_active = 1'
+			const data = [interaction.guildId, interaction.user.id]
 			const [result] = await bdd.execute(sql, data)
 
 			hasForcedEdge = (result?.[0]?.total ?? 0) > 0

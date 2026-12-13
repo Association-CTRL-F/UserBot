@@ -1,40 +1,29 @@
-import { SlashCommandBuilder, MessageFlags } from 'discord.js'
-import { create, all } from 'mathjs'
-
-const math = create(all)
+import { SlashCommandBuilder } from 'discord.js'
+import { calculateSafely } from '../../services/calculatorService.js'
 
 export default {
 	data: new SlashCommandBuilder()
 		.setName('calc')
-		.setDescription('Calculatrice')
+		.setDescription('Calculatrice isolée avec limites de ressources')
 		.addStringOption((option) =>
-			option.setName('calcul').setDescription('Calcul à effectuer').setRequired(true),
+			option
+				.setName('calcul')
+				.setDescription('Calcul à effectuer')
+				.setMaxLength(200)
+				.setRequired(true),
 		),
 
 	interaction: async (interaction) => {
-		const calcul = interaction.options.getString('calcul')?.trim()
-
-		if (!calcul) {
-			return interaction.reply({
-				content: 'Tu dois fournir un calcul 😕',
-				flags: MessageFlags.Ephemeral,
-			})
-		}
-
+		const calculation = interaction.options.getString('calcul', true).trim()
 		await interaction.deferReply()
-
 		try {
-			const result = math.evaluate(calcul)
-
+			const result = await calculateSafely(calculation)
 			return interaction.editReply({
-				content: `Calcul : \`${calcul}\`\nRésultat : \`${String(result)}\``,
+				content: `Calcul : \`${calculation}\`\nRésultat : \`${result}\``,
 			})
 		} catch (error) {
-			console.error(error)
-
 			return interaction.editReply({
-				content:
-					"Ce calcul n'est pas valide, vérifie la syntaxe ou les opérateurs utilisés 😕",
+				content: `Calcul refusé ou invalide : ${error.message}`,
 			})
 		}
 	},

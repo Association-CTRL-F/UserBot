@@ -6,19 +6,22 @@ import {
 	AttachmentBuilder,
 } from 'discord.js'
 import { convertDateForDiscord, diffDate } from '../../util/util.js'
-import bent from 'bent'
+import { downloadBuffer } from '../../core/download.js'
+import { ensureTargetHierarchy } from '../../core/permissions.js'
 
-const getBuffer = bent('buffer')
+const getBuffer = (url) => downloadBuffer(url, { maxBytes: 8 * 1024 * 1024, timeoutMs: 10_000 })
 
-const canHandleSpamDecision = (member) => {
+const canHandleSpamDecision = (member, action) => {
 	if (!member) return false
-
-	return (
-		member.permissions.has(PermissionsBitField.Flags.BanMembers) ||
-		member.permissions.has(PermissionsBitField.Flags.ModerateMembers) ||
-		member.permissions.has(PermissionsBitField.Flags.ManageMessages) ||
-		member.permissions.has(PermissionsBitField.Flags.Administrator)
-	)
+	if (member.permissions.has(PermissionsBitField.Flags.Administrator)) return true
+	if (action === 'ban') return member.permissions.has(PermissionsBitField.Flags.BanMembers)
+	if (action === 'lift') {
+		return (
+			member.permissions.has(PermissionsBitField.Flags.ModerateMembers) ||
+			member.permissions.has(PermissionsBitField.Flags.ManageRoles)
+		)
+	}
+	return member.permissions.has(PermissionsBitField.Flags.ManageMessages)
 }
 
 const replyEphemeral = async (interaction, content) => {
@@ -182,10 +185,10 @@ const buildBanLogEmbed = ({ interaction, targetUser, targetTag, userId }) => {
 	return embed
 }
 
-const updateSpamReportStatus = async (bddUserbot, reportId, status, handledBy, handledAt) => {
+const updateSpamReportStatus = async (bddUserbot, reportId, status, handledBy) => {
 	const sql =
-		'UPDATE spam_reports SET status = ?, handled_by = ?, handled_at = ? WHERE report_id = ?'
-	const data = [status, handledBy, handledAt, reportId]
+		'UPDATE spam_reports SET status = ?, handled_by = ?, handled_at = CURRENT_TIMESTAMP(3) WHERE report_id = ?'
+	const data = [status, handledBy, reportId]
 
 	await bddUserbot.execute(sql, data)
 }
@@ -260,7 +263,7 @@ export default {
 		const parsed = parseCustomId(interaction.customId)
 		if (!parsed) return
 
-		if (!canHandleSpamDecision(interaction.member)) {
+		if (!canHandleSpamDecision(interaction.member, parsed.action)) {
 			return replyEphemeral(
 				interaction,
 				"Tu n'as pas les permissions pour traiter ce signalement 😬",
@@ -308,6 +311,8 @@ export default {
 
 		if (action === 'ban') {
 			const member = await interaction.guild.members.fetch(report.user_id).catch(() => null)
+			const hierarchy = ensureTargetHierarchy({ interaction, targetMember: member })
+			if (!hierarchy.allowed) return replyEphemeral(interaction, hierarchy.reason)
 
 			await clearSpamSanctionBeforeBan(
 				interaction.guild,

@@ -1,11 +1,8 @@
 import { isImage, getFileInfos, displayNameAndID, convertDateForDiscord } from '../../util/util.js'
 import { AttachmentBuilder, AuditLogEvent, EmbedBuilder, PermissionFlagsBits } from 'discord.js'
-import bent from 'bent'
+import { downloadBuffer } from '../../core/download.js'
 
-const getLinkBuffer = (url) => {
-	const getBuffer = bent('buffer')
-	return getBuffer(url)
-}
+const getLinkBuffer = (url) => downloadBuffer(url, { maxBytes: 8 * 1024 * 1024, timeoutMs: 10_000 })
 
 export default async (message, client) => {
 	if (

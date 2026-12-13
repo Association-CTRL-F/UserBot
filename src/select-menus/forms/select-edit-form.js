@@ -31,8 +31,9 @@ export default {
 		// Vérification si le formulaire existe
 		let form = null
 		try {
-			const sql = 'SELECT * FROM forms WHERE name = ?'
-			const data = [formName]
+			const sql =
+				'SELECT id, template_key AS name, content FROM message_templates WHERE guild_id = ? AND template_key = ?'
+			const data = [menu.guildId, formName]
 			const [result] = await bdd.execute(sql, data)
 			form = result[0] ?? null
 		} catch (error) {
