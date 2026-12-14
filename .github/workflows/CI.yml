@@ -80,6 +80,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y mariadb-client
+          # Le client récent exige TLS par défaut, le serveur 10.4 du service ne le propose pas.
+          printf '[client]\nskip-ssl\n' > ~/.my.cnf
 
       - name: Créer les bases de test
         run: |
