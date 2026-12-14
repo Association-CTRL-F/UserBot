@@ -183,6 +183,8 @@ Les bases de modération et d'URLs courtes sont partagées avec d'autres service
 >
 > Les conflits connus de la base de production sont déjà arbitrés dans [`config/BDD/arbitrages_v6.sql`](config/BDD/arbitrages_v6.sql) (décisions expliquées en tête du fichier, par exemple `!chaise` → commande `siege`). Exécutez-le **juste avant** `migrate.sql`, après la sauvegarde. Il est rejouable et ne fait rien sur une base déjà en v6.
 
+> **Passage de l'ancien bot au nouveau sur un serveur Docker** : [`scripts/bascule_v6.sh`](scripts/bascule_v6.sh) enchaîne tout, depuis le dossier qui contient `docker/compose.yml` et `config/env/` : arrêt de l'ancien bot, sauvegarde des trois bases, arbitrage, `migrate.sql`, contrôles avant/après, compose et droits de `config/env`. Il s'arrête au premier écart, peut être relancé, et `bash bascule_v6.sh --rollback` revient à l'ancien bot avec la sauvegarde. Il reste ensuite à pousser le tag de version.
+
 > Le bot refuse de démarrer si la version du schéma de la base UserBot (table `schema_migrations`) est inférieure à 6. Les anciens scripts sont conservés dans [`config/BDD/legacy`](config/BDD/legacy) pour l'historique uniquement.
 
 ### Configuration
@@ -286,7 +288,7 @@ La base de données doit être préparée au préalable (cf. [Bases de données]
    ```
 3. `docker login registry.ctrl-f.info`, puis `docker compose -f ./docker/docker-compose.yml up -d` (ou `npm run docker:start`). Arrêt : `npm run docker:stop`.
 
-- L'image est `registry.ctrl-f.info/ctrlfdocker/userbot`, publiée à chaque tag `vX.Y.Z` (qui crée aussi la [release GitHub](https://github.com/Association-CTRL-F/UserBot/releases)). Par défaut le compose utilise `latest` ; pour figer une version : `USERBOT_IMAGE=registry.ctrl-f.info/ctrlfdocker/userbot:26.6.1`.
+- L'image est `registry.ctrl-f.info/ctrlfdocker/userbot`, publiée à chaque tag `vX.Y.Z` (qui crée aussi la [release GitHub](https://github.com/Association-CTRL-F/UserBot/releases)). Par défaut le compose utilise `latest` ; pour figer une version : `USERBOT_IMAGE=registry.ctrl-f.info/ctrlfdocker/userbot:26.12.1`.
 - C'est une image **distroless** (Node 26, sans shell) qui tourne avec l'UID 1000, système de fichiers en lecture seule.
 - Le dossier `config/env` est monté en lecture-écriture (`/setup` y réécrit `config.json` par remplacement atomique) : il doit être **accessible en écriture par l'UID 1000**.
 - Le healthcheck interroge le port 3000 : `/health/live` (processus vivant) et `/health/ready` (Discord connecté, bases joignables, scheduler actif).
