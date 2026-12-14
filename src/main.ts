@@ -1,5 +1,6 @@
 import type { Server } from 'node:http'
 import packageJson from '../package.json' with { type: 'json' }
+import { createAppCaches } from './app/app_caches.ts'
 import { buildHandlerIndex } from './app/build_handler_index.ts'
 import type { AppContext } from './app/app_context.ts'
 import { createClient } from './app/create_client.ts'
@@ -13,6 +14,7 @@ import { loadEnv } from './core/config/load_env.ts'
 import { assertSchemaVersion } from './core/database/assert_schema_version.ts'
 import { createDatabases } from './core/database/create_databases.ts'
 import type { Databases } from './core/database/create_databases.ts'
+import { spamRetentionJob } from './features/spam/spam_retention_job.ts'
 import { startHealthServer } from './core/health/health_server.ts'
 import { createLogger } from './core/logger/logger.ts'
 import { DurableScheduler } from './core/scheduler/durable_scheduler.ts'
@@ -54,10 +56,11 @@ async function main(): Promise<void> {
 			runtime: new RuntimeState(),
 			scheduler: new DurableScheduler({
 				intervalMs: env.SCHEDULER_INTERVAL_MS,
-				jobs: [auditRetentionJob],
+				jobs: [auditRetentionJob, spamRetentionJob],
 				logger,
 			}),
 			audit: new AuditRepository(databases.userbot),
+			caches: createAppCaches(),
 			handlers,
 			version: packageJson.version,
 		}

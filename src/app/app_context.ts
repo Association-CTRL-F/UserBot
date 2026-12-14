@@ -1,4 +1,5 @@
 import type { Client } from 'discord.js'
+import type { AppCaches } from './app_caches.ts'
 import type { AuditRepository } from '../core/audit/audit_repository.ts'
 import type { ConfigStore } from '../core/config/config_store.ts'
 import type { Env } from '../core/config/env_schema.ts'
@@ -17,6 +18,7 @@ export type AppContext = {
 	readonly runtime: RuntimeState
 	readonly scheduler: DurableScheduler<AppContext>
 	readonly audit: AuditRepository
+	readonly caches: AppCaches
 	readonly handlers: HandlerIndex
 	readonly version: string
 }
