@@ -1,3 +1,5 @@
+import { reminderJob } from './features/reminders/reminder_job.ts'
+import { giveawayJob } from './features/giveaways/giveaway_job.ts'
 import type { Server } from 'node:http'
 import packageJson from '../package.json' with { type: 'json' }
 import { createAppCaches } from './app/app_caches.ts'
@@ -58,7 +60,14 @@ async function main(): Promise<void> {
 			runtime: new RuntimeState(),
 			scheduler: new DurableScheduler({
 				intervalMs: env.SCHEDULER_INTERVAL_MS,
-				jobs: [auditRetentionJob, spamRetentionJob, muteExpirationJob, scheduledTasksJob],
+				jobs: [
+					auditRetentionJob,
+					spamRetentionJob,
+					muteExpirationJob,
+					scheduledTasksJob,
+					reminderJob,
+					giveawayJob,
+				],
 				logger,
 			}),
 			audit: new AuditRepository(databases.userbot),

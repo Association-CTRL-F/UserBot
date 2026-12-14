@@ -1,3 +1,37 @@
+import { remindCommand } from '../features/reminders/remind_command.ts'
+import { giveawayCommand } from '../features/giveaways/giveaway_command.ts'
+import { voteCommand } from '../features/votes/vote_command.ts'
+import { commandsAdminCommand } from '../features/custom_commands/commands_admin_command.ts'
+import { commandsCommand } from '../features/custom_commands/commands_command.ts'
+import { statsCommand } from '../features/custom_commands/stats_command.ts'
+import { formCommand } from '../features/templates/form_command.ts'
+import { configCommand } from '../features/forms/config_command.ts'
+import { upgradeCommand } from '../features/forms/upgrade_command.ts'
+import { configContextMenu } from '../features/forms/config_context_menu.ts'
+import { upgradeContextMenu } from '../features/forms/upgrade_context_menu.ts'
+import { alertmeCommand } from '../features/alerts/alertme_command.ts'
+import { userdiagCommand } from '../features/custom_commands/userdiag_command.ts'
+import { bpCommand } from '../features/bon_plan/bp_command.ts'
+import { affiliateCommand } from '../features/affiliate/affiliate_command.ts'
+import { nomicCommand } from '../features/voice/nomic_command.ts'
+import { cfCommand } from '../features/fun/cf_command.ts'
+import { deCommand } from '../features/fun/de_command.ts'
+import { shifumiCommand } from '../features/fun/shifumi_command.ts'
+import { infosCommand } from '../features/info/infos_command.ts'
+import { calcCommand } from '../features/info/calc_command.ts'
+import { bvnCommand } from '../features/welcome/bvn_command.ts'
+import { faqCommand } from '../features/welcome/faq_command.ts'
+import { rulesCommand } from '../features/welcome/rules_command.ts'
+import { voteButton } from '../features/votes/vote_button.ts'
+import { commandCreateModal } from '../features/custom_commands/command_create_modal.ts'
+import { commandEditModal } from '../features/custom_commands/command_edit_modal.ts'
+import { templateEditModal } from '../features/templates/template_edit_modal.ts'
+import { bpModal } from '../features/bon_plan/bp_modal.ts'
+import { affiliateMultiModal } from '../features/affiliate/affiliate_multi_modal.ts'
+import { voiceStateUpdateEvent } from '../features/voice/voice_state_update_event.ts'
+import { channelDeleteEvent } from '../features/voice/channel_delete_event.ts'
+import { channelUpdateEvent } from '../features/voice/channel_update_event.ts'
+import { voiceChannelsStartupEvent } from '../features/voice/voice_channels_startup_event.ts'
 import { banCommand } from '../features/moderation/bans/ban_command.ts'
 import { unbanCommand } from '../features/moderation/bans/unban_command.ts'
 import { banScamCommand } from '../features/moderation/bans/ban_scam_command.ts'
@@ -53,8 +87,41 @@ export const registry: Registry = {
 		signalerCommand,
 		staffCommand,
 		giveMemberRoleCommand,
+		remindCommand,
+		giveawayCommand,
+		voteCommand,
+		commandsAdminCommand,
+		commandsCommand,
+		statsCommand,
+		formCommand,
+		configCommand,
+		upgradeCommand,
+		configContextMenu,
+		upgradeContextMenu,
+		alertmeCommand,
+		userdiagCommand,
+		bpCommand,
+		affiliateCommand,
+		nomicCommand,
+		cfCommand,
+		deCommand,
+		shifumiCommand,
+		infosCommand,
+		calcCommand,
+		bvnCommand,
+		faqCommand,
+		rulesCommand,
 	],
-	components: [spamActionButton, staffRolesSelect],
+	components: [
+		spamActionButton,
+		staffRolesSelect,
+		voteButton,
+		commandCreateModal,
+		commandEditModal,
+		templateEditModal,
+		bpModal,
+		affiliateMultiModal,
+	],
 	events: [
 		clientReadyEvent,
 		interactionCreateEvent,
@@ -62,5 +129,9 @@ export const registry: Registry = {
 		shardErrorEvent,
 		messageCreateEvent,
 		messageReactionAddEvent,
+		voiceStateUpdateEvent,
+		channelDeleteEvent,
+		channelUpdateEvent,
+		voiceChannelsStartupEvent,
 	],
 }
