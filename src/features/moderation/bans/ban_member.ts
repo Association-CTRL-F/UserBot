@@ -8,6 +8,8 @@ import { BansLogRepository } from './bans_log_repository.ts'
 import { postToBansLogChannel } from './post_to_bans_log_channel.ts'
 import { buildBanLogEmbed } from './build_ban_log_embed.ts'
 import { ensureTargetHierarchy } from '../ensure_target_hierarchy.ts'
+import { liftTimeoutBeforeBan } from './lift_timeout_before_ban.ts'
+import type { RestoreTimeout } from './lift_timeout_before_ban.ts'
 import { sendBanDm } from './send_ban_dm.ts'
 import type { BanDmStatus } from './send_ban_dm.ts'
 
@@ -62,6 +64,17 @@ export async function banMember(input: Readonly<BanMemberInput>): Promise<BanMem
 
 	const dm = await sendBanDm(targetMember, input.dmEmbed, context.logger)
 
+	// Un timeout survit au ban : le membre le retrouverait en revenant après un déban.
+	let restoreTimeout: RestoreTimeout = () => Promise.resolve()
+	try {
+		restoreTimeout = await liftTimeoutBeforeBan(targetMember)
+	} catch (error) {
+		context.logger.warn(
+			{ error, targetUserId },
+			'Levée du timeout avant bannissement impossible',
+		)
+	}
+
 	try {
 		await guild.members.ban(targetUserId, {
 			deleteMessageSeconds: input.deleteMessageSeconds,
@@ -69,6 +82,12 @@ export async function banMember(input: Readonly<BanMemberInput>): Promise<BanMem
 		})
 	} catch (error) {
 		await dm.message?.delete().catch(() => null)
+		await restoreTimeout().catch((restoreError: unknown) => {
+			context.logger.error(
+				{ error: restoreError, targetUserId },
+				'Rétablissement du timeout impossible après un bannissement en échec',
+			)
+		})
 		const missingPermissions =
 			error instanceof DiscordAPIError && error.code === RESTJSONErrorCodes.MissingPermissions
 		throw new BanFailedError(
