@@ -181,6 +181,8 @@ Les bases de modération et d'URLs courtes sont partagées avec d'autres service
 > WHERE id = 71;
 > ```
 > Une fois migré, la base elle-même interdit qu'un même nom ou alias appartienne à deux commandes, et `/commands-admin` refuse un tel conflit en nommant le déclencheur concerné.
+>
+> Les conflits connus de la base de production sont déjà arbitrés dans [`config/BDD/arbitrages_v6.sql`](config/BDD/arbitrages_v6.sql) (décisions expliquées en tête du fichier, par exemple `!chaise` → commande `siege`). Exécutez-le **juste avant** `migrate.sql`, après la sauvegarde. Il est rejouable et ne fait rien sur une base déjà en v6.
 
 > Le bot refuse de démarrer si la version du schéma de la base UserBot (table `schema_migrations`) est inférieure à 6. Les anciens scripts sont conservés dans [`config/BDD/legacy`](config/BDD/legacy) pour l'historique uniquement.
 
@@ -363,7 +365,7 @@ L'état d'un composant s'encode dans son `customId` : `prefix:arg1:arg2` (100 ca
 - **Signalements unifiés** : menu et réaction 🚨 produisent le même rapport (un par message), mis à jour à chaque signaleur, supprimé au 4e ; le menu refuse l'auto-signalement.
 - **Slowmode, rôle d'arrivée, ban par réaction durables** : leurs échéances sont en base et survivent aux redémarrages. Le ban par réaction contrôle la hiérarchie, et le DM n'est plus envoyé si le ban échoue.
 - **Mutes** : l'historique est conservé, l'expiration est réessayée en cas d'échec, `/unmute` contrôle la hiérarchie et fonctionne même si le membre est parti. Le fil de médiation contient le membre et le modérateur.
-- **Bans** : un modèle `ban` manquant n'empêche plus le ban ; la preuve est ré-envoyée dans le log ; un membre déjà banni est refusé. `/unban` supprime toujours les lignes `bans_logs` du membre (table partagée avec le site de modération).
+- **Bans** : un modèle `ban` manquant n'empêche plus le ban ; la preuve est ré-envoyée dans le log ; un membre déjà banni est refusé. `/unban` supprime toujours les lignes `bans_logs` du membre, comme le fait le site de modération quand il accepte une demande de déban (le site lit l'état de ban sur Discord, `bans_logs` ne lui sert qu'à l'historique et à la date du dernier ban).
 - **Anti-spam** : l'historique dure 10 minutes, un rapport n'est traité qu'une fois, le score et les raisons de détection sont enregistrés.
 - **Messages supprimés par le bot** (`/clean`, anti-spam, `hors_sujet`…) ne sont plus attribués à un modérateur dans les logs.
 - **Commandes personnalisées** : alias gérés en base sans collision possible, contenu limité à 4000 caractères, 4 s de délai par commande et par membre.
