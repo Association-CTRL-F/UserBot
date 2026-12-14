@@ -1,4 +1,7 @@
 import { z } from 'zod'
+import { parseDuration } from '../../shared/parse_duration.ts'
+
+const MIN_JOIN_TIMEOUT_MS = 60_000
 
 const DISCORD_ID = /^\d{17,20}$/
 
@@ -28,6 +31,11 @@ function isValidTimezone(timezone: string): boolean {
 	} catch {
 		return false
 	}
+}
+
+function isValidJoinTimeout(value: string): boolean {
+	const duration = parseDuration(value)
+	return duration !== null && duration >= MIN_JOIN_TIMEOUT_MS
 }
 
 const channelsSchema = z.object({
@@ -67,8 +75,11 @@ export const guildConfigSchema = z.object({
 	richPresenceText: z.string().default(''),
 	guild: z.object({
 		GUILD_ID: discordId,
-		// Conservé tel quel pour l'instant : sera validé lors du portage de la modération.
-		TIMEOUT_JOIN: z.string().default('30m'),
+		// Chaîne conservée telle quelle (ex. « 30m ») ; durée du rôle d'arrivée, au moins une minute.
+		TIMEOUT_JOIN: z
+			.string()
+			.refine(isValidJoinTimeout, "doit être une durée valide d'au moins 1 minute (ex. 30m)")
+			.default('30m'),
 		COMMANDS_PREFIX: z
 			.string()
 			.min(1, 'doit contenir entre 1 et 5 caractères')

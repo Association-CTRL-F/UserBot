@@ -88,6 +88,25 @@ describe('ScheduledTaskRepository (base réelle)', { skip: databaseUrl === undef
 		assert.deepEqual([row.status, row.attempts, row.last_error], ['pending', 0, null])
 	})
 
+	test('scheduleIfAbsent ne touche pas une tâche déjà planifiée', async () => {
+		await scheduleIn('1', 10 * MINUTE_MS)
+		const input = {
+			guildId: GUILD_ID,
+			type: 'slowmode_end',
+			targetId: '1',
+			dueAt: new Date(Date.now() - MINUTE_MS),
+			payload: null,
+		} as const
+		assert.equal(await repository.scheduleIfAbsent(input), false)
+		assert.deepEqual(await repository.claimDue(10), [])
+		assert.equal(await repository.scheduleIfAbsent({ ...input, targetId: '2' }), true)
+		const claimed = await repository.claimDue(10)
+		assert.deepEqual(
+			claimed.map((task) => task.targetId),
+			['2'],
+		)
+	})
+
 	test('cancel supprime la tâche', async () => {
 		await scheduleIn('1', -MINUTE_MS)
 		assert.equal(await repository.cancel(GUILD_ID, 'slowmode_end', '1'), true)

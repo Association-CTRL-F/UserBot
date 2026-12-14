@@ -46,6 +46,22 @@ export class ScheduledTaskRepository {
 			.execute()
 	}
 
+	/** Planifie la tâche seulement si aucune n'existe déjà pour cette cible ; renvoie `true` si créée. */
+	async scheduleIfAbsent(input: Readonly<ScheduleTaskInput>): Promise<boolean> {
+		const result = await this.#db
+			.insertInto('scheduled_tasks')
+			.ignore()
+			.values({
+				guild_id: input.guildId,
+				task_type: input.type,
+				target_id: input.targetId,
+				payload: input.payload === null ? null : JSON.stringify(input.payload),
+				due_at: input.dueAt,
+			})
+			.executeTakeFirst()
+		return (result.numInsertedOrUpdatedRows ?? 0n) > 0n
+	}
+
 	/** Annule la tâche planifiée pour cette cible ; renvoie `true` s'il y en avait une. */
 	async cancel(guildId: string, type: ScheduledTaskType, targetId: string): Promise<boolean> {
 		const result = await this.#db

@@ -86,4 +86,19 @@ describe('guildConfigSchema', () => {
 			false,
 		)
 	})
+
+	test('refuse un TIMEOUT_JOIN illisible ou inférieur à une minute', () => {
+		for (const value of ['bientôt', '', '30s', '0', '-5m']) {
+			assert.equal(
+				guildConfigSchema.safeParse(minimalConfig({ TIMEOUT_JOIN: value })).success,
+				false,
+				value,
+			)
+		}
+	})
+
+	test('accepte un TIMEOUT_JOIN valide en conservant la chaîne', () => {
+		const config = guildConfigSchema.parse(minimalConfig({ TIMEOUT_JOIN: '1h30m' }))
+		assert.equal(config.guild.TIMEOUT_JOIN, '1h30m')
+	})
 })

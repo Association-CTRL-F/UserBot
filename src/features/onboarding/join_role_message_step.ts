@@ -1,5 +1,6 @@
 import { DiscordAPIError, RESTJSONErrorCodes } from 'discord.js'
 import type { MessageStep } from '../messages/message_step.ts'
+import { ScheduledTaskRepository } from '../scheduled_tasks/scheduled_task_repository.ts'
 
 /** Retire le rôle d'arrivée dès que le membre écrit ailleurs que dans le salon de discussion. */
 export const joinRoleMessageStep: MessageStep = {
@@ -26,6 +27,11 @@ export const joinRoleMessageStep: MessageStep = {
 				throw error
 			}
 		}
+		await new ScheduledTaskRepository(context.db.userbot).cancel(
+			message.guildId,
+			'join_role_removal',
+			member.id,
+		)
 		return 'continue'
 	},
 }
