@@ -3,6 +3,7 @@ import { TtlMap } from '../../core/cache/ttl_map.ts'
 import type { MessageStep } from '../messages/message_step.ts'
 import { AlertRepository } from './alert_repository.ts'
 import type { Alert } from './alert_repository.ts'
+import { alertsCache } from './alerts_cache.ts'
 import { buildAlertDm } from './build_alert_dm.ts'
 import { matchAlerts } from './match_alerts.ts'
 
@@ -10,7 +11,6 @@ const ALERTS_CACHE_TTL_MS = 60_000
 
 /** Prévient par message privé les membres dont une alerte correspond au message (un MP par membre). */
 export function createAlertsMessageStep(): MessageStep {
-	const alertsByGuild = new TtlMap<string, readonly Alert[]>({ maxSize: 100 })
 	/** Alertes en délai d'attente, par identifiant d'alerte. */
 	const alertCooldowns = new TtlMap<string, true>({ maxSize: 50_000 })
 
@@ -20,7 +20,7 @@ export function createAlertsMessageStep(): MessageStep {
 			if (message.content === '') {
 				return 'continue'
 			}
-			let alerts = alertsByGuild.get(message.guildId)
+			let alerts = alertsCache.get(message.guildId)
 			if (alerts === undefined) {
 				try {
 					alerts = await new AlertRepository(context.db.userbot).listActive(
@@ -30,7 +30,7 @@ export function createAlertsMessageStep(): MessageStep {
 					context.logger.error({ error }, 'Chargement des alertes impossible')
 					return 'continue'
 				}
-				alertsByGuild.set(message.guildId, alerts, ALERTS_CACHE_TTL_MS)
+				alertsCache.set(message.guildId, alerts, ALERTS_CACHE_TTL_MS)
 			}
 
 			const alertsByUser = new Map<string, Alert[]>()

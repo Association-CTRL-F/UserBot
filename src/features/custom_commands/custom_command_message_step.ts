@@ -2,7 +2,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js'
 import { TtlMap } from '../../core/cache/ttl_map.ts'
 import type { MessageStep } from '../messages/message_step.ts'
 import { CustomCommandRepository } from './custom_command_repository.ts'
-import type { CustomCommand } from './custom_command_repository.ts'
+import type { CustomCommand } from './custom_command.ts'
 import { parsePrefixedCommand } from './parse_prefixed_command.ts'
 
 const COOLDOWN_MS = 4_000
