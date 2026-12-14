@@ -53,6 +53,72 @@ jobs:
       - name: Auditer les dépendances
         run: npm audit --audit-level=high
 
+  database:
+    name: Tests avec MariaDB 10.4
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mariadb:
+        image: mariadb:10.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      USERBOT_TEST_DATABASE_URL: mysql://root@127.0.0.1:3306/ub_test
+      USERBOT_TEST_MODERATION_DATABASE_URL: mysql://root@127.0.0.1:3306/moderation_test
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v7
+
+      - name: Installer le client MariaDB
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mariadb-client
+
+      - name: Créer les bases de test
+        run: |
+          mariadb -h 127.0.0.1 -u root -e "CREATE DATABASE ub_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+          mariadb -h 127.0.0.1 -u root -e "CREATE DATABASE moderation_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+
+      - name: Importer le schéma userbot
+        run: mariadb -h 127.0.0.1 -u root ub_test < config/BDD/userbot.sql
+
+      - name: Rejouer la migration deux fois (sans effet sur un schéma à jour)
+        run: |
+          for run in 1 2; do
+            mariadb -h 127.0.0.1 -u root ub_test \
+              --init-command="SET @USERBOT_GUILD_ID='123456789012345678'" \
+              < config/BDD/migrate.sql
+          done
+
+      - name: Vérifier la version du schéma
+        run: |
+          version=$(mariadb -h 127.0.0.1 -u root -N -B ub_test -e "SELECT MAX(version) FROM schema_migrations")
+          echo "Version du schéma : $version"
+          test "$version" = "6"
+
+      - name: Importer la base moderation de test
+        run: mariadb -h 127.0.0.1 -u root moderation_test < config/BDD/test/moderation_test.sql
+
+      - name: Installer Node.js 26
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          check-latest: true
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Exécuter les tests unitaires avec les bases de test
+        run: npm run test:unit
+
   container:
     name: Construction du conteneur
     runs-on: ubuntu-latest
