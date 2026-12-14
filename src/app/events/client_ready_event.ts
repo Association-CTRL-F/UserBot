@@ -1,4 +1,5 @@
 import { ActivityType } from 'discord.js'
+import { syncApplicationCommands } from '../commands/sync_application_commands.ts'
 import { defineEvent } from './define_event.ts'
 
 export const clientReadyEvent = defineEvent({
@@ -21,6 +22,13 @@ export const clientReadyEvent = defineEvent({
 				{ error },
 				'Initialisation après connexion impossible : le bot ne sera pas déclaré prêt',
 			)
+		}
+
+		// Un échec ici ne doit pas empêcher le bot de servir : les commandes déjà publiées restent.
+		try {
+			await syncApplicationCommands(client, context)
+		} catch (error) {
+			context.logger.error({ error }, 'Publication des commandes slash impossible')
 		}
 	},
 })

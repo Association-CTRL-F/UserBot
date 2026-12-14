@@ -212,7 +212,7 @@ Copiez [`config/env/bot.example.env`](config/env/bot.example.env) en `config/env
 | `AUDIT_RETENTION_DAYS` | `180` | Conservation du journal d'audit |
 | `TASK_HISTORY_RETENTION_DAYS` | `90` | Conservation des tâches terminées et signalements traités |
 | `DISCORD_APPLICATION_ID` | | ID de l'application, lu uniquement par `npm run commands:deploy` |
-| `DISCORD_DEV_GUILD_ID` | | Serveur de test : déploie les commandes instantanément sur lui seul |
+| `DISCORD_DEV_GUILD_ID` | | Serveur de test : le bot (et `npm run commands:deploy`) y publie les commandes au lieu de les rendre globales |
 
 > Pour récupérer les identifiants Discord, il faut [activer le mode développeur](https://support.discord.com/hc/fr/articles/206346498-O%C3%B9-trouver-l-ID-de-mon-compte-utilisateur-serveur-message).
 
@@ -252,13 +252,9 @@ Les messages privés de modération (`ban`, `warn`, `mute`, `unmute`, `ban_scam`
 
 ### Déploiement des commandes
 
-Le démarrage du bot n'enregistre **pas** les commandes auprès de Discord. Après une installation, **et après chaque mise à jour** qui ajoute ou modifie une commande (c'est obligatoire : des options ont changé de type par rapport à l'ancien bot), lancez :
+Le bot publie lui-même ses commandes au démarrage, **seulement si elles diffèrent** de celles enregistrées chez Discord (une commande retirée du bot disparaît aussi de Discord). Rien à faire après une installation ou une mise à jour.
 
-```bash
-npm run commands:deploy
-```
-
-> Si `DISCORD_DEV_GUILD_ID` est renseigné, les commandes sont déployées instantanément sur ce serveur uniquement. Sinon elles sont déployées globalement, ce qui peut prendre un certain temps. La commande a besoin de `DISCORD_TOKEN` et `DISCORD_APPLICATION_ID`.
+> Si `DISCORD_DEV_GUILD_ID` est renseigné, les commandes sont publiées sur ce serveur uniquement (instantané) ; sinon elles sont globales. Pour les publier sans démarrer le bot : `npm run commands:deploy` (a besoin de `DISCORD_TOKEN` et `DISCORD_APPLICATION_ID`).
 
 ## Lancement
 
@@ -270,8 +266,7 @@ La base de données doit être préparée au préalable (cf. [Bases de données]
 2. Récupérez le code. _cf. [Télécharger le code](#download)_
 3. `npm ci` (ou `npm ci --omit=dev` pour une installation sans les outils de développement).
 4. Créez `config/env/bot.env`, `config/env/config.json` et `config/env/banEmotesAtJoin.json`. _cf. [Configuration](#configuration)_
-5. `npm run commands:deploy`
-6. `npm start`. Le script charge `config/env/bot.env` s'il existe (`node --env-file-if-exists`) ; les variables déjà présentes dans l'environnement du processus peuvent donc suffire.
+5. `npm start` (les commandes slash sont publiées au démarrage). Le script charge `config/env/bot.env` s'il existe (`node --env-file-if-exists`) ; les variables déjà présentes dans l'environnement du processus peuvent donc suffire.
 
 `Ctrl + C` (SIGINT) ou SIGTERM arrête proprement le bot (tâches stoppées, connexions fermées). Un gestionnaire comme [PM2](https://pm2.keymetrics.io) facilite le suivi du processus.
 
@@ -295,7 +290,7 @@ La base de données doit être préparée au préalable (cf. [Bases de données]
 - C'est une image **distroless** (Node 26, sans shell) qui tourne avec l'UID 1000, système de fichiers en lecture seule.
 - Le dossier `config/env` est monté en lecture-écriture (`/setup` y réécrit `config.json` par remplacement atomique) : il doit être **accessible en écriture par l'UID 1000**.
 - Le healthcheck interroge le port 3000 : `/health/live` (processus vivant) et `/health/ready` (Discord connecté, bases joignables, scheduler actif).
-- Les commandes se déploient depuis une machine avec Node (`npm run commands:deploy`), pas depuis le container.
+- Le container publie les commandes slash à son démarrage : aucun déploiement de commandes à faire à part.
 
 ## Développement
 
@@ -344,7 +339,7 @@ legacy/              ancien bot JavaScript, conservé jusqu'à la bascule
 
 1. Créez `src/features/<domaine>/<nom>_command.ts` avec `defineSlashCommand({ kind: 'slash', data, permission, execute })` (`permission: null` pour tout le monde, sinon un `PermissionFlagsBits.*`, qui active aussi l'audit). Pour un menu contextuel : `defineUserContextMenu` / `defineMessageContextMenu`.
 2. Importez-la et ajoutez-la à `commands` dans [`src/app/registry.ts`](src/app/registry.ts) (de même pour les boutons, modales, menus de sélection et évènements).
-3. `npm test`, puis `npm run commands:deploy`.
+3. `npm test`, puis redémarrez le bot : il publie la nouvelle commande.
 
 L'état d'un composant s'encode dans son `customId` : `prefix:arg1:arg2` (100 caractères maximum, via `buildCustomId`).
 

@@ -20,7 +20,7 @@ node --test --test-name-pattern="<regex>" src/path/file.spec.ts
 npm run docker:build       # build and start via docker/docker-compose-build.yml
 ```
 
-Starting the bot does **not** register commands: after adding/renaming a command or changing its options, run `npm run commands:deploy`.
+The bot publishes its slash commands on `clientReady` (`src/app/commands/sync_application_commands.ts`), only when they differ from what Discord has (`needsCommandSync`, normalized with Zod; guild commands come back with `contexts: null`). Global, or guild-scoped when `DISCORD_DEV_GUILD_ID` is set. `npm run commands:deploy` does the same without starting the bot.
 
 DB-backed specs are skipped unless `USERBOT_TEST_DATABASE_URL` (empty DB, `config/BDD/userbot.sql` imported) and `USERBOT_TEST_MODERATION_DATABASE_URL` (fixture `config/BDD/test/moderation_test.sql`) are set (`mysql://user@host:port/db`). Use a **throwaway MariaDB 10.4**: XAMPP's binaries (`C:\xampp\mysql\bin`, `mysql_install_db.exe` / `mysqld.exe` / `mysqladmin.exe`) with a scratch datadir under the scratchpad and a non-3306 port, never XAMPP's own data or a real DB. Stop the instance you started when done. CI runs the same in its `database` job.
 
@@ -28,7 +28,7 @@ DB-backed specs are skipped unless `USERBOT_TEST_DATABASE_URL` (empty DB, `confi
 
 Both sources are validated with Zod at startup; the bot refuses to boot if invalid.
 
-- **Env** ([src/core/config/env_schema.ts](src/core/config/env_schema.ts), `config/env/bot.env`, see `bot.example.env`): required `DISCORD_TOKEN`, `DB_HOST`, `DB_USER`, `DB_PASS` (may be empty, must exist), `DB_NAME_USERBOT`, `DB_NAME_MODERATION`, `DB_NAME_URLS_API` (three **distinct** names). Defaults: `DB_PORT` 3306, `DB_POOL_SIZE` 10, `CONFIG_PATH` `./config/env/config.json`, `HEALTH_PORT` 3000, `SCHEDULER_INTERVAL_MS` 10000, `LOG_LEVEL` info, `LOG_PRETTY` false, `AUDIT_RETENTION_DAYS` 180, `TASK_HISTORY_RETENTION_DAYS` 90. `DISCORD_APPLICATION_ID` and `DISCORD_DEV_GUILD_ID` are read only by `scripts/deploy_commands.ts`. There is no `TIMEZONE` env: the timezone is in config.json.
+- **Env** ([src/core/config/env_schema.ts](src/core/config/env_schema.ts), `config/env/bot.env`, see `bot.example.env`): required `DISCORD_TOKEN`, `DB_HOST`, `DB_USER`, `DB_PASS` (may be empty, must exist), `DB_NAME_USERBOT`, `DB_NAME_MODERATION`, `DB_NAME_URLS_API` (three **distinct** names). Defaults: `DB_PORT` 3306, `DB_POOL_SIZE` 10, `CONFIG_PATH` `./config/env/config.json`, `HEALTH_PORT` 3000, `SCHEDULER_INTERVAL_MS` 10000, `LOG_LEVEL` info, `LOG_PRETTY` false, `AUDIT_RETENTION_DAYS` 180, `TASK_HISTORY_RETENTION_DAYS` 90. Optional `DISCORD_DEV_GUILD_ID` scopes commands to a dev guild (bot and deploy script); `DISCORD_APPLICATION_ID` is read only by `scripts/deploy_commands.ts`. There is no `TIMEZONE` env: the timezone is in config.json.
 - **Guild config** ([guild_config_schema.ts](src/core/config/guild_config_schema.ts), `config/env/config.json`): `timezone`, `richPresenceText`, `guild.{GUILD_ID, TIMEOUT_JOIN, COMMANDS_PREFIX, channels, roles, managers}`. Everything but `GUILD_ID` has a default. `ConfigStore.update(change)` validates the candidate **before** writing (atomic tmp-file + rename, serialized queue) and only then swaps the in-memory value. A new key must be added to the schema. `/setup` is the runtime writer; `banEmotesAtJoin.json` lives next to config.json and is read through Zod too.
 
 ## Architecture

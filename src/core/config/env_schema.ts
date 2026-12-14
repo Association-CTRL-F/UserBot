@@ -7,6 +7,14 @@ const booleanFromString = z.enum(['true', 'false']).transform((value) => value =
 export const envSchema = z
 	.object({
 		DISCORD_TOKEN: requiredString,
+		// Développement : les commandes slash sont publiées sur ce serveur au lieu d'être globales.
+		DISCORD_DEV_GUILD_ID: z
+			.union([
+				z.literal(''),
+				z.string().regex(/^\d{17,20}$/, 'doit être un identifiant Discord'),
+			])
+			.optional()
+			.transform((value) => (value === '' ? undefined : value)),
 		DB_HOST: requiredString,
 		DB_PORT: z.coerce.number().int().min(1).max(65535).default(3306),
 		DB_USER: requiredString,
