@@ -31,7 +31,13 @@ type WarningRow = {
 	readonly executor_username: string | null
 	readonly reason: string | null
 	readonly preuve: string | null
-	readonly timestamp: number | null
+	/** VARCHAR en base : secondes Unix sous forme de chaîne. */
+	readonly timestamp: string
+}
+
+/** `warnings_logs.timestamp` est un VARCHAR : une valeur non numérique donne `null`. */
+function parseTimestamp(raw: string): number | null {
+	return /^\d+$/.test(raw) ? Number(raw) : null
 }
 
 function toWarning(row: Readonly<WarningRow>): Warning {
@@ -42,7 +48,7 @@ function toWarning(row: Readonly<WarningRow>): Warning {
 		executorUsername: row.executor_username,
 		reason: row.reason,
 		preuve: row.preuve,
-		timestamp: row.timestamp,
+		timestamp: parseTimestamp(row.timestamp),
 	}
 }
 
@@ -75,7 +81,7 @@ export class WarningRepository {
 				executor_username: input.executorUsername,
 				reason: input.reason,
 				preuve: input.preuve,
-				timestamp: input.timestamp,
+				timestamp: String(input.timestamp),
 			})
 			.execute()
 	}
@@ -95,6 +101,7 @@ export class WarningRepository {
 			.selectFrom('warnings_logs')
 			.select(COLUMNS)
 			.where('discord_id', '=', discordId)
+			// Chaînes de 10 chiffres : l'ordre texte est aussi l'ordre chronologique.
 			.orderBy('timestamp', 'desc')
 			.orderBy('id', 'desc')
 			.execute()

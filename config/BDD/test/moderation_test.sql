@@ -1,11 +1,11 @@
 -- ============================================================================
--- FIXTURE DE TEST UNIQUEMENT : base `moderation` minimale pour la CI
+-- FIXTURE DE TEST UNIQUEMENT : base `moderation` pour la CI et les tests locaux
 --
 -- La vraie base `moderation` est EXTERNE (partagée avec d'autres services) : son schéma n'est
 -- pas géré par ce dépôt et ce fichier ne doit jamais être exécuté sur elle.
--- Il ne contient que les tables et colonnes lues ou écrites par le bot
--- (voir src/core/database/moderation_database.ts), pour les tests avec
--- USERBOT_TEST_MODERATION_DATABASE_URL.
+-- Les CREATE TABLE ci-dessous sont recopiés à l'identique de la base réelle (relevé du
+-- 2026-12-14, MariaDB 10.4), pour que les tests vérifient le code contre le vrai schéma
+-- (voir src/core/database/moderation_database.ts), avec USERBOT_TEST_MODERATION_DATABASE_URL.
 --
 -- Utilisation :
 --   mariadb -u root -e "CREATE DATABASE moderation_test CHARACTER SET utf8mb4"
@@ -14,32 +14,46 @@
 
 SET NAMES utf8mb4;
 
-CREATE TABLE IF NOT EXISTS `bans_logs` (
-  `discord_id` varchar(32) NOT NULL,
-  `username` varchar(255) DEFAULT NULL,
-  `avatar` varchar(255) DEFAULT NULL,
-  `executor_id` varchar(32) DEFAULT NULL,
-  `executor_username` varchar(255) DEFAULT NULL,
-  `reason` text DEFAULT NULL,
-  `timestamp` int(11) DEFAULT NULL, -- hypothèse du code (moderation_database.ts) : à aligner sur la vraie base
-  KEY `idx_bans_logs_discord_id` (`discord_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS `warnings_logs` (
+CREATE TABLE `bans_logs` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
-  `discord_id` varchar(32) NOT NULL,
-  `username` varchar(255) DEFAULT NULL,
+  `discord_id` varchar(20) NOT NULL,
+  `username` varchar(255) NOT NULL,
   `avatar` varchar(255) DEFAULT NULL,
-  `executor_id` varchar(32) DEFAULT NULL,
+  `executor_id` varchar(20) DEFAULT NULL,
   `executor_username` varchar(255) DEFAULT NULL,
   `reason` text DEFAULT NULL,
-  `preuve` text DEFAULT NULL,
-  `timestamp` int(11) DEFAULT NULL, -- hypothèse du code (moderation_database.ts) : à aligner sur la vraie base
-  PRIMARY KEY (`id`),
-  KEY `idx_warnings_logs_discord_id` (`discord_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  `timestamp` int(11) DEFAULT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-CREATE TABLE IF NOT EXISTS `demandes_logs` (
-  `discord_id` varchar(32) NOT NULL,
-  KEY `idx_demandes_logs_discord_id` (`discord_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `warnings_logs` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `discord_id` varchar(255) NOT NULL,
+  `username` varchar(255) NOT NULL,
+  `avatar` varchar(255) DEFAULT NULL,
+  `executor_id` varchar(255) NOT NULL,
+  `executor_username` varchar(255) NOT NULL,
+  `reason` text NOT NULL,
+  `preuve` text DEFAULT NULL,
+  `timestamp` varchar(255) NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE `demandes_logs` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `discord_id` varchar(20) NOT NULL,
+  `username` varchar(255) NOT NULL,
+  `avatar` varchar(255) DEFAULT NULL,
+  `ban_reason_discord` text DEFAULT NULL,
+  `ban_reason` text NOT NULL,
+  `why_unban` text NOT NULL,
+  `executor_id` varchar(255) NOT NULL,
+  `executor_username` varchar(255) NOT NULL,
+  `decision_type` varchar(255) NOT NULL,
+  `comment_public` text DEFAULT NULL,
+  `comment_private` text DEFAULT NULL,
+  `ban_timestamp` int(11) DEFAULT NULL,
+  `demande_timestamp` int(11) NOT NULL,
+  `timestamp` int(11) NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

@@ -1,39 +1,40 @@
-import type { Generated } from 'kysely'
+import type { ColumnType, Generated } from 'kysely'
 
 /**
  * ATTENTION : la base moderation est externe (partagée avec d'autres services), son schéma
- * n'est pas géré par ce dépôt. Les types ci-dessous sont déduits de l'usage qu'en faisait
- * l'ancien bot (legacy/src) et peuvent différer de la réalité : à vérifier sur la base réelle.
- * `timestamp` est un horodatage Unix en secondes ; son type SQL exact est supposé entier.
+ * n'est pas géré par ce dépôt. Types relevés le 2026-12-14 sur une copie de la base réelle
+ * (MariaDB 10.4) : à revérifier si le service qui la gère change son schéma.
  */
 export type BansLogsTable = {
+	id: Generated<number>
 	discord_id: string
-	username: string | null
+	username: string
 	avatar: string | null
-	/** NULL pour les bans importés depuis un fichier. */
+	/** NULL pour les anciens bans importés (environ 1 500 lignes). */
 	executor_id: string | null
 	executor_username: string | null
 	reason: string | null
-	/** Secondes Unix, NULL pour les bans importés. */
+	/** Secondes Unix (INT), NULL pour les anciens bans importés. */
 	timestamp: number | null
 }
 
 export type WarningsLogsTable = {
 	id: Generated<number>
 	discord_id: string
-	username: string | null
+	username: string
 	avatar: string | null
-	executor_id: string | null
-	executor_username: string | null
-	reason: string | null
+	executor_id: string
+	executor_username: string
+	reason: string
 	/** Preuve (lien d'image), NULL si absente. */
 	preuve: string | null
-	/** Secondes Unix. */
-	timestamp: number | null
+	/** Secondes Unix stockées en texte (VARCHAR) : toujours écrire une chaîne de chiffres. */
+	timestamp: ColumnType<string, string, string>
 }
 
 /** Seule la colonne discord_id est utilisée par le bot (lecture de l'historique d'un membre). */
 export type DemandesLogsTable = {
+	id: Generated<number>
 	discord_id: string
 }
 
