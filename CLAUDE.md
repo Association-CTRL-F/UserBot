@@ -2,86 +2,74 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Refonte en cours (branche `refonte`)
-
-The bot is being rewritten in TypeScript run natively by Node (no build). The plan and its log live in `~/.claude/plans/userbot-refonte.md`. On this branch, `src/` is the new TS code (explicit registry in `src/app/registry.ts`, router in `src/app/interactions/`, Zod config, Kysely DBs, `*.spec.ts` tests next to sources), and `legacy/` is the old JS bot, kept read-only as the behavioral reference until the final phase. The sections below still describe the legacy layout and will be rewritten in phase 7.
-
 ## Project
 
-UserBot is a single-guild Discord bot (discord.js v14, ESM, Node ≥ 24) for the "Entraide Informatique - Capetlevrai" server. It runs against MariaDB/MySQL through `mysql2`. User-facing strings, code comments, log messages and commit/CI labels are written in **French**: keep new ones in French.
+UserBot is a single-guild Discord bot (discord.js v14, Node ≥ 24) for the "Entraide Informatique - Capetlevrai" server (association CTRL-F, repo `Association-CTRL-F/UserBot`). It is written in TypeScript **run natively by Node** (type stripping, no build step) against MariaDB 10.4+ through Kysely + `mysql2`. User-facing strings, code comments, log messages and commit/CI labels are in **French**: keep new ones in French.
+
+`legacy/` is the old JavaScript bot, kept read-only as a behavioral reference until the cut-over (phase 8 of `~/.claude/plans/userbot-refonte.md`, which also holds every decision and behavior change). Never modify it; it is excluded from tsconfig, lint and tests, and will be deleted.
 
 ## Commands
 
 ```bash
-npm start                  # run the bot (loads config/env/bot.env unless NODE_ENV=production)
-npm run commands:deploy    # push slash commands to Discord (guild-scoped if DISCORD_DEV_GUILD_ID is set, otherwise global)
-npm test                   # lint + unit tests + prettier check (this is what CI runs, plus `npm audit --audit-level=high`)
-npm run test:unit          # node --test tests/*.test.js
-node --test tests/config.test.js                     # single test file
-node --test --test-name-pattern="<regex>" tests/     # single test by name
-npm run lint               # eslint src scripts tests
-npm run format             # prettier --write
+npm start                  # node --env-file-if-exists=config/env/bot.env src/main.ts
+npm run commands:deploy    # push slash commands to Discord (guild-scoped if DISCORD_DEV_GUILD_ID, else global)
+npm test                   # typecheck + lint + unit tests + prettier check (CI's quality job)
+npm run typecheck | lint | test:unit | format | format:check | audit
+node --test src/path/file.spec.ts                              # single test file
+node --test --test-name-pattern="<regex>" src/path/file.spec.ts
 npm run docker:build       # build and start via docker/docker-compose-build.yml
 ```
 
-Starting the bot does **not** register slash commands with Discord. After adding/renaming a command or changing its options, run `npm run commands:deploy`.
+Starting the bot does **not** register commands: after adding/renaming a command or changing its options, run `npm run commands:deploy`.
 
-Formatting (Prettier): tabs (width 4), no semicolons, single quotes, print width 100. ESLint enforces `curly: all`, `prefer-template`, `object-shorthand`, `no-shadow`, `eqeqeq`.
+DB-backed specs are skipped unless `USERBOT_TEST_DATABASE_URL` (empty DB, `config/BDD/userbot.sql` imported) and `USERBOT_TEST_MODERATION_DATABASE_URL` (fixture `config/BDD/test/moderation_test.sql`) are set (`mysql://user@host:port/db`). Use a **throwaway MariaDB 10.4**: XAMPP's binaries (`C:\xampp\mysql\bin`, `mysql_install_db.exe` / `mysqld.exe` / `mysqladmin.exe`) with a scratch datadir under the scratchpad and a non-3306 port, never XAMPP's own data or a real DB. Stop the instance you started when done. CI runs the same in its `database` job.
 
 ## Configuration
 
-Two sources, both validated at startup by [src/core/config.js](src/core/config.js); the bot refuses to boot if either is invalid:
+Both sources are validated with Zod at startup; the bot refuses to boot if invalid.
 
-- **Environment** (`config/env/bot.env`, see `bot.example.env`). Required: `DISCORD_TOKEN`, `DB_HOST`, `DB_USER`, `DB_PASS` (may be empty but must be defined), `DB_NAME_USERBOT`, `DB_NAME_MODERATION`, `DB_NAME_URLS_API`. The three DB names must be **distinct** ([src/core/database.js](src/core/database.js) throws otherwise). Only the userbot DB is managed by this repo. `moderation` (`bans_logs`, `warnings_logs`, `demandes_logs`) and `urls_api` (`keys`) are external databases shared with other services.
-- **Guild config JSON** (`CONFIG_PATH`, default `config/env/config.json`, see `config.example.json`): guild ID, channel/role IDs, comma-separated channel ID lists under `guild.managers`. Validation merges with defaults and checks Discord ID format. `/setup` rewrites this file at runtime via `saveConfig` (atomic tmp-file + rename); new config keys must be added to `defaultConfig` in `config.js` or they won't be validated/persisted.
+- **Env** ([src/core/config/env_schema.ts](src/core/config/env_schema.ts), `config/env/bot.env`, see `bot.example.env`): required `DISCORD_TOKEN`, `DB_HOST`, `DB_USER`, `DB_PASS` (may be empty, must exist), `DB_NAME_USERBOT`, `DB_NAME_MODERATION`, `DB_NAME_URLS_API` (three **distinct** names). Defaults: `DB_PORT` 3306, `DB_POOL_SIZE` 10, `CONFIG_PATH` `./config/env/config.json`, `HEALTH_PORT` 3000, `SCHEDULER_INTERVAL_MS` 10000, `LOG_LEVEL` info, `LOG_PRETTY` false, `AUDIT_RETENTION_DAYS` 180, `TASK_HISTORY_RETENTION_DAYS` 90. `DISCORD_APPLICATION_ID` and `DISCORD_DEV_GUILD_ID` are read only by `scripts/deploy_commands.ts`. There is no `TIMEZONE` env: the timezone is in config.json.
+- **Guild config** ([guild_config_schema.ts](src/core/config/guild_config_schema.ts), `config/env/config.json`): `timezone`, `richPresenceText`, `guild.{GUILD_ID, TIMEOUT_JOIN, COMMANDS_PREFIX, channels, roles, managers}`. Everything but `GUILD_ID` has a default. `ConfigStore.update(change)` validates the candidate **before** writing (atomic tmp-file + rename, serialized queue) and only then swaps the in-memory value. A new key must be added to the schema. `/setup` is the runtime writer; `banEmotesAtJoin.json` lives next to config.json and is read through Zod too.
+
 ## Architecture
 
-### Boot sequence ([src/index.js](src/index.js))
-1. `prepareClient` ([src/util/clientLoader.js](src/util/clientLoader.js)): loads config, opens three DB pools (`userbot`, `moderation`, `urlsAPI`), **asserts `schema_migrations` version ≥ 2** on the userbot DB, builds the discord.js `Client`, and attaches everything to it (`client.config.db.pools`, `client.config.guild`, `client.cache` TTL caches, registries).
-2. Directory-scanning loaders register events, modals, select menus, buttons, then slash commands.
-3. Health HTTP server (`HEALTH_PORT`, `/health/live` and `/health/ready`). Ready means Discord connected, DB pingable, all `client.workers` running, and not shutting down. The Docker healthcheck and CD deploy depend on it.
-4. `clientReady` event (`once`) starts the `DurableScheduler` and voice-channel/no-speak managers.
+### Boot ([src/main.ts](src/main.ts))
+`loadEnv` → `ConfigStore.load` → `createDatabases` (3 Kysely pools, `SET time_zone='+00:00'` per connection) → `assertSchemaVersion` (`MIN_SCHEMA_VERSION` = 6 in `core/database/min_schema_version.ts`) → `createClient` → `buildHandlerIndex(registry)` → builds `AppContext` → every event handler registers on the client → health server (`/health/live`, `/health/ready`: Discord up, DBs pingable, scheduler running, not shutting down) → login. The `clientReady` event starts the `DurableScheduler`. Boot errors log a French fatal line and exit 1. `shutdown` (SIGINT/SIGTERM) stops the scheduler, the client, the pools.
 
-The `client` object is the service locator: handlers receive it as their last argument and reach config, pools, caches and workers through it.
+`AppContext` ([src/app/app_context.ts](src/app/app_context.ts)) is the service locator passed to every handler: `client, env, config (ConfigStore), db {userbot, moderation, urlsApi}, logger, runtime, scheduler, audit, caches, handlers, version`. Repositories are built on the fly from `context.db.*`.
 
-### Auto-discovered modules
-All handlers are discovered by folder: one subfolder per category, one file per handler, `export default`. No manual registration.
+### Registry and router
+- No folder scanning and no `export default`: [src/app/registry.ts](src/app/registry.ts) imports every command, component and event explicitly. Duplicates throw in `buildHandlerIndex`.
+- Commands: `defineSlashCommand`, `defineUserContextMenu`, `defineMessageContextMenu` (`src/app/interactions/`). They force `setContexts(Guild)` and `setDefaultMemberPermissions(permission)`.
+- Components: `defineButton` / `defineModal` / `defineStringSelect` with `prefix`, `aliases` (legacy bare customIds, e.g. votes `yes`/`wait`/`no`, select `roles`) and `permission`. customId format `prefix:arg1:arg2` built by `buildCustomId` (parts non-empty, no `:`, ≤ 100 chars) and parsed by `parseCustomId`.
+- Events (`defineEvent({ event, once?, execute(context, ...args) })`): several handlers may listen to the same discord.js event; failures are caught and logged per handler.
+- Router ([interaction_router.ts](src/app/interactions/interaction_router.ts)): refuses during shutdown and outside the configured guild, resolves the target, checks `permission` server-side, runs it, audits privileged targets (`permission !== null`, autocomplete excluded). `UserError` subclasses show their message to the user; any other error is logged with a correlation id and the user gets « réf. `<id>` ». `replyEphemeral` replies, or follows up after a defer; for a deferred **command** it first deletes the pending reply, never for components. Modals that do not defer must reply directly.
+- Permissions live on each definition (`permission: bigint | null`), not in a separate table. A new admin/moderation command needs a non-null `PermissionFlagsBits.*`. Use `features/moderation/ensure_target_hierarchy.ts` before acting on another member.
 
-| Folder | Export shape | Keyed by |
-|---|---|---|
-| `src/slash-commands/<cat>/*.js` | `{ data: SlashCommandBuilder, contextMenu?: ContextMenuCommandBuilder, interaction(interaction, client) }` | `data.name` (duplicates throw) |
-| `src/buttons/`, `src/modals/`, `src/select-menus/` `<cat>/*.js` | `{ data: { name }, interaction(i, client) }` | `data.name` |
-| `src/events/<cat>/*.js` | default `async (...discordArgs, client)`; optional `export const once = true`, `export const eventName` | file name = discord.js event name |
+### Messages and reactions
+`messageCreate` runs the ordered `messageSteps` ([features/messages/message_steps.ts](src/features/messages/message_steps.ts)): spam → username → joinRole → notext → autoThread → customCommand → alerts → mentionGreeting → quotes. A step returns `'continue'` or `'stop'` (message consumed: deleted, command run); a throwing step is logged and the next one still runs. `messageReactionAdd` iterates `reactionHandlers` (`matches` + `run`): report 🚨, join-ban, auto-thread 💬. Bot messages, other guilds and webhooks are ignored upstream.
 
-- Component/modal `customId` routing: exact match first, then the part before the first `:`. Encode state as `name:arg1:arg2`.
-- In `src/events/**`, files ending in `Loader.js` are helpers, **not** registered as events (e.g. `voiceChannelsLoader.js` is called from `clientReady.js`).
-- Event handler errors are caught and logged by the loader. Interaction errors are caught in [interactionCreate.js](src/events/interactions/interactionCreate.js), which replies with a correlation ID.
-- [tests/module-loading.test.js](tests/module-loading.test.js) loads every module with a fake client, so a malformed handler fails `npm test`.
+Delete messages on behalf of the bot with `deleteMessageAsBot(message, context.caches)`: it records the id in `caches.botDeletedMessageIds` so the deletion log does not attribute it to a moderator.
 
-### Permissions ([src/core/permissions.js](src/core/permissions.js))
-Permissions are centralized here, not in each command:
-- `commandPolicies`: command name → required `PermissionFlagsBits`. Applied both as Discord default member permissions at load time and re-checked server-side on every interaction.
-- `componentPolicies`: `customId` prefix → required permission for buttons, modals and select menus.
-- Commands/components matching a policy are "privileged" and every execution is written to the audit log (`AuditRepository`).
-- Use `ensureTargetHierarchy` for moderation actions that target another member.
-
-A new admin/moderation command or protected component needs an entry here.
+### Scheduler
+`DurableScheduler` runs `ScheduledJob`s (`name`, `everyMs`, `run(context)`) every `SCHEDULER_INTERVAL_MS`, never overlapping. Jobs are listed in `main.ts`. Reminders, mutes, giveaways, join-ban prompts and the retention purges are DB-driven claim → process → mark/fail jobs with attempt counts and backoff. Generic deferred work uses `scheduled_tasks` (slowmode end, join-role removal): typed handlers via `defineScheduledTaskHandler` (Zod payload), registered in `features/scheduled_tasks/scheduled_task_handlers.ts`; `ScheduledTaskRepository.scheduleIfAbsent` for catch-up. Never use `setTimeout` for business deadlines.
 
 ### Data layer
-- `src/repositories/*Repository.js`: classes wrapping a pool and holding raw SQL (`pool.execute` with `?` placeholders). Use `withTransaction(pool, cb)` from `core/database.js` for multi-statement work. Some commands still query the pools directly.
-- [tests/native-schema.test.js](tests/native-schema.test.js) fails if code under `src/` queries legacy table names (`alerts`, `cf`, `commands`, `forms`, `mute`, `vocal`, `votes`). Use the v2 schema tables.
-- SQL lives in `config/BDD/`. `userbot.sql` is the fresh-install schema dump (current version: v6). `migrate.sql` is the single canonical, idempotent MariaDB 10.4+ migration that brings any older userbot DB (v1 legacy tables, v5…) to v6 (it never touches `moderation` or `urls_api`). Test SQL changes on a throwaway MariaDB 10.4 (XAMPP's `C:\xampp\mysql\bin` binaries with a scratch datadir on another port, never XAMPP's own data): fresh import, upgrade from v5 and v1, replay, schema equality. `legacy/` holds superseded scripts kept for history only. A schema change must update **both** `userbot.sql` (including its `schema_migrations` row) and `migrate.sql` (new version number).
+- Table types are hand-written Kysely types in `src/core/database/tables/*_table.ts`; repositories (`*_repository.ts`) sit in their feature folder and hold the queries. Use transactions for multi-statement work.
+- mysql2 type facts (pool options `supportBigNumbers`, `bigNumberStrings`, `decimalNumbers`): BIGINT and `COUNT(*)` → `string`; DECIMAL, `SUM`, TINYINT → `number`; DATETIME → `Date` (UTC); JSON/longtext → `string` (validate with Zod); `insertId` and `numUpdatedRows` → `bigint`.
+- Three DBs. Only `userbot` is managed here (schema **v6**). `moderation` (`bans_logs`, `warnings_logs`, `demandes_logs`) and `urls_api` (`keys`) are external and shared; their types are inferred and should be checked against the real schemas.
+- `config/BDD/userbot.sql` (fresh install, incl. its `schema_migrations` row) and `config/BDD/migrate.sql` (idempotent upgrade from any older version incl. legacy v1) must **both** be updated on any schema change, with a new version number. `migrate.sql` drops `cf_profiles`, `guild_settings`, `custom_commands.aliases`: never run it on a production DB before the cut-over. `config/BDD/legacy/` is history only.
+- MariaDB 10.4 constraints: no `SKIP LOCKED`, no newer-only syntax or collations (`uca1400`); claim rows with conditional `UPDATE ... WHERE status = ...`. Verify schema changes on a throwaway 10.4: fresh import, upgrade from v5 and v1, replay, schema equality.
+- Message templates: table `message_templates`, keys in `features/templates/template_keys.ts`, defaults inserted with `guild_id = '0'` (the guild row wins).
 
-### Durable scheduler ([src/workers/durableScheduler.js](src/workers/durableScheduler.js))
-Reminders, timed mutes and giveaways are persisted in the DB rather than in in-memory timers, so they survive restarts. Every `SCHEDULER_INTERVAL_MS` the scheduler runs claim → process → `markSent`/`markExpired`/`finish`, or `markFailed`/`restoreActive`/`fail` on error. It also runs a daily retention purge (`AUDIT_RETENTION_DAYS`, `TASK_HISTORY_RETENTION_DAYS`). To add a time-based feature, give it a repository with `claimDue`-style methods and a `process*` step here; don't use `setTimeout`.
-
-### Other core pieces
-- `core/logger.js`: structured JSON logger (`logger.info({ ...context }, 'message')`, context object first). `LOG_LEVEL`, `LOG_PRETTY`.
-- `core/cache.js`: `TtlMap`/`TtlSet` with size caps, used for the `client.cache.*` anti-spam and dedupe state.
-- `core/download.js`: size- and time-limited fetch for external attachments. Use it instead of a bare `fetch`.
-- `core/shutdown.js`: graceful stop on SIGINT/SIGTERM. Sets `client.runtime.shuttingDown` (interactions are refused), stops workers, closes pools.
-- `services/message/messageProcessingService.js`: the message pipeline behind `messageCreate`. It covers cross-channel spam detection (text plus image hashing with `sharp`), which reports to moderators through `spam-action:*` buttons, and DB-backed custom commands triggered by `COMMANDS_PREFIX`.
+## Conventions
+- Native TS: `erasableSyntaxOnly` (no enum, namespace, parameter properties), `verbatimModuleSyntax` (`import type`), imports with `.ts` extensions, `strict`, `noUncheckedIndexedAccess`.
+- No `any`, no `!`, no workaround `as`. `type` over `interface`. `Readonly<>` parameters.
+- File names in `snake_case`; **one runtime export per file**, named exports only, no barrels, ~150 lines max per file (hence many small files). Group by domain in `src/features/<domain>/`; promote to `src/shared/` on the second use.
+- Zod at every boundary (env, config.json, JSON files, HTTP responses, JSON columns). Errors are typed classes (one per file); user-visible ones extend `UserError`.
+- Pure logic (no discord.js import) is separated and covered by a `*.spec.ts` next to it (`node --test`, factories for data). Discord-facing code is not unit-tested.
+- Prettier: tabs (width 4), no semicolons, single quotes, width 100. ESLint (typescript-eslint) enforces `curly`, `prefer-template`, `no-shadow`, `eqeqeq`.
+- Use `core/download/download_buffer.ts` (size- and time-limited) for external files, never a bare `fetch` on user URLs.
 
 ## Deployment
-
-CI (`.github/workflows/CI.yml`) runs `npm test`, `npm audit`, a Docker build and CodeQL on pushes and PRs. CD runs on a `v*.*.*` tag push: it builds and pushes `registry.ctrl-f.info/ctrlfdocker/userbot` (`<version>` and `latest`) to the private registry, creates the GitHub release, then pulls `latest` on the server over SSH and waits for the container healthcheck (`/health/ready`). The runtime image is distroless Node 26 (no shell, node at `/nodejs/bin/node`, UID 1000) and ships only `src/`, `package.json` and the static assets in `config/`. Env files and `config.json` are mounted at runtime.
+CI (`.github/workflows/CI.yml`, Node 26): `quality` (`npm test` + `npm audit --audit-level=high`), `container` (Docker build, no push), `codeql`, `database` (all tests against a MariaDB 10.4 service: fresh `userbot.sql`, `migrate.sql` replayed twice, moderation fixture). CD (`CD.yml`) runs on a `v*.*.*` tag: builds and pushes `registry.ctrl-f.info/ctrlfdocker/userbot` (`<version>` and `latest`), creates the GitHub release, then over SSH pulls `latest`, runs `docker compose -f docker/compose.yml up -d userbot` (server-side file, not in the repo) and waits for the container to become healthy. The runtime image is distroless Node 26 (no shell, node at `/nodejs/bin/node`, `USER 1000:1000`) with only `src/`, `package.json`, `config/*.png` and `config/commands`; `config/env` is mounted rw (UID 1000) so `/setup` can rewrite `config.json`.
