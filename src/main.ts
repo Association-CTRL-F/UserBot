@@ -14,6 +14,8 @@ import { loadEnv } from './core/config/load_env.ts'
 import { assertSchemaVersion } from './core/database/assert_schema_version.ts'
 import { createDatabases } from './core/database/create_databases.ts'
 import type { Databases } from './core/database/create_databases.ts'
+import { muteExpirationJob } from './features/moderation/mutes/mute_expiration_job.ts'
+import { scheduledTasksJob } from './features/scheduled_tasks/scheduled_tasks_job.ts'
 import { spamRetentionJob } from './features/spam/spam_retention_job.ts'
 import { startHealthServer } from './core/health/health_server.ts'
 import { createLogger } from './core/logger/logger.ts'
@@ -56,7 +58,7 @@ async function main(): Promise<void> {
 			runtime: new RuntimeState(),
 			scheduler: new DurableScheduler({
 				intervalMs: env.SCHEDULER_INTERVAL_MS,
-				jobs: [auditRetentionJob, spamRetentionJob],
+				jobs: [auditRetentionJob, spamRetentionJob, muteExpirationJob, scheduledTasksJob],
 				logger,
 			}),
 			audit: new AuditRepository(databases.userbot),
