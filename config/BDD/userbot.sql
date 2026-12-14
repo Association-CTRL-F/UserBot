@@ -261,7 +261,7 @@ CREATE TABLE `schema_migrations` (
 --
 -- Dumping data for table `schema_migrations`
 --
--- Le bot refuse de démarrer si MAX(version) < 2 : ce dump correspond au schéma
+-- Le bot refuse de démarrer si MAX(version) < 6 (MIN_SCHEMA_VERSION) : ce dump correspond au schéma
 -- produit par config/BDD/migrate.sql (v6).
 --
 
