@@ -15,7 +15,6 @@ WORKDIR /usr/src/app
 COPY --from=dependencies --chown=1000:1000 /usr/src/app/node_modules ./node_modules
 COPY --chown=1000:1000 package.json ./package.json
 COPY --chown=1000:1000 src ./src
-COPY --chown=1000:1000 config/bvn.png config/faq.png config/rules.png ./config/
 COPY --chown=1000:1000 config/commands ./config/commands
 USER 1000:1000
 EXPOSE 3000

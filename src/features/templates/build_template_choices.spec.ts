@@ -4,7 +4,7 @@ import { buildTemplateChoices } from './build_template_choices.ts'
 
 const templates = [
 	{ key: 'ban', isGlobalDefault: false },
-	{ key: 'bvn', isGlobalDefault: true },
+	{ key: 'ban_scam', isGlobalDefault: true },
 	{ key: 'perso', isGlobalDefault: true },
 ]
 
@@ -12,7 +12,7 @@ describe('buildTemplateChoices', () => {
 	test('filtre sur la clé sans tenir compte de la casse', () => {
 		assert.deepEqual(
 			buildTemplateChoices(templates, ' B').map((choice) => choice.value),
-			['ban', 'bvn'],
+			['ban', 'ban_scam'],
 		)
 	})
 

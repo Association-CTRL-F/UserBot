@@ -76,14 +76,13 @@ Les permissions indiquées sont celles exigées par le bot (elles sont aussi app
 
 ### Modèles de messages et formulaires
 
-Les messages privés de modération, les textes `/bvn`, `/faq`, `/rules` et les formulaires sont des **modèles** stockés en base.
+Les messages privés de modération et les formulaires sont des **modèles** stockés en base.
 
 | Commande | Description | Permission |
 | --- | --- | --- |
 | `/form edit`, `create`, `delete`, `view` | Modifie, crée, supprime (retour au modèle par défaut) ou prévisualise un modèle | Gérer le serveur |
 | `/config`, menu utilisateur `config` | Envoie en message privé le formulaire de config (délai de 60 s) | Gérer le serveur |
 | `/upgrade`, menu utilisateur `upgrade` | Idem pour le formulaire d'upgrade | Gérer le serveur |
-| `/bvn`, `/faq`, `/rules` | Publient le message de bienvenue, la FAQ et le règlement | Tous |
 
 ### Rappels, giveaways, votes
 
@@ -249,7 +248,7 @@ La réaction est un émoji unicode ou l'ID d'un émoji personnalisé (écrire `\
 
 #### Modèles de messages
 
-Les messages privés de modération (`ban`, `warn`, `mute`, `unmute`, `ban_scam`), les formulaires (`config`, `upgrade` et leurs précisions) et les textes `bvn`, `faq_1`, `faq_2`, `rules_1` à `rules_4` se modifient avec `/form` (Markdown). Des valeurs par défaut globales sont insérées par le schéma avec `guild_id = '0'` : le modèle du serveur, s'il existe, l'emporte ; `/form delete` rétablit le défaut.
+Les messages privés de modération (`ban`, `warn`, `mute`, `unmute`, `ban_scam`), et les formulaires (`config`, `upgrade` et leurs précisions) se modifient avec `/form` (Markdown). Le schéma insère une valeur par défaut globale pour `ban_scam` (`guild_id = '0'`) : le modèle du serveur, s'il existe, l'emporte ; `/form delete` rétablit le défaut.
 
 ### Déploiement des commandes
 
@@ -369,9 +368,9 @@ L'état d'un composant s'encode dans son `customId` : `prefix:arg1:arg2` (100 ca
 - **Anti-spam** : l'historique dure 10 minutes, un rapport n'est traité qu'une fois, le score et les raisons de détection sont enregistrés.
 - **Messages supprimés par le bot** (`/clean`, anti-spam, `hors_sujet`…) ne sont plus attribués à un modérateur dans les logs.
 - **Commandes personnalisées** : alias gérés en base sans collision possible, contenu limité à 4000 caractères, 4 s de délai par commande et par membre.
-- **Textes éditables** : `/bvn`, `/faq`, `/rules` et le message de `ban_scam` viennent des modèles (`/form`).
+- **Textes éditables** : le message de `ban_scam` vient des modèles (`/form`).
 - **Pseudos** : un pseudo non conforme est corrigé une seule fois (au plus une fois par heure et par membre).
-- **Retraits** : `pagination.djs` et la table `guild_settings` n'existent plus ; le fuseau horaire vient uniquement de `config.json`.
+- **Retraits** : `/bvn`, `/faq` et `/rules` sont supprimés ; `pagination.djs` et la table `guild_settings` n'existent plus ; le fuseau horaire vient uniquement de `config.json`.
 
 ## Ressources
 

@@ -26,9 +26,6 @@ import { deCommand } from '../features/fun/de_command.ts'
 import { shifumiCommand } from '../features/fun/shifumi_command.ts'
 import { infosCommand } from '../features/info/infos_command.ts'
 import { calcCommand } from '../features/info/calc_command.ts'
-import { bvnCommand } from '../features/welcome/bvn_command.ts'
-import { faqCommand } from '../features/welcome/faq_command.ts'
-import { rulesCommand } from '../features/welcome/rules_command.ts'
 import { voteButton } from '../features/votes/vote_button.ts'
 import { commandCreateModal } from '../features/custom_commands/command_create_modal.ts'
 import { commandEditModal } from '../features/custom_commands/command_edit_modal.ts'
@@ -118,9 +115,6 @@ export const registry: Registry = {
 		shifumiCommand,
 		infosCommand,
 		calcCommand,
-		bvnCommand,
-		faqCommand,
-		rulesCommand,
 	],
 	components: [
 		spamActionButton,

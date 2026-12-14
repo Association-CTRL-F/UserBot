@@ -9,15 +9,15 @@ import { findMissingTemplateKeys } from './find_missing_template_keys.ts'
 describe('findMissingTemplateKeys', () => {
 	test("liste toutes les clés quand rien n'existe", () => {
 		const missing = findMissingTemplateKeys([])
-		assert.equal(missing.length, 16)
-		assert.ok(missing.includes('ban_scam') && missing.includes('rules_4'))
+		assert.equal(missing.length, 9)
+		assert.ok(missing.includes('ban_scam') && missing.includes('upgradeDescription'))
 	})
 
 	test('ignore les clés présentes et les clés inconnues', () => {
 		const missing = findMissingTemplateKeys(['ban', 'warn', 'autre'])
 		assert.equal(missing.includes('ban'), false)
 		assert.equal(missing.includes('warn'), false)
-		assert.equal(missing.length, 14)
+		assert.equal(missing.length, 7)
 	})
 })
 

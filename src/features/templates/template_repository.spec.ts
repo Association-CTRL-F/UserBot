@@ -33,7 +33,7 @@ function buildGuildId(): string {
 function buildUpsertInput(guildId: string, overrides: { key?: string; content?: string } = {}) {
 	return {
 		guildId,
-		key: overrides.key ?? 'bvn',
+		key: overrides.key ?? 'ban_scam',
 		content: overrides.content ?? 'Contenu personnalisé',
 		updatedBy: '111111111111111111',
 	}
@@ -65,10 +65,10 @@ describe('TemplateRepository (base réelle)', { skip: databaseUrl === undefined 
 	})
 
 	test('get retombe sur le modèle global quand le serveur n’a pas de surcharge', async () => {
-		const template = await repository.get(newGuildId(), 'bvn')
+		const template = await repository.get(newGuildId(), 'ban_scam')
 		assert.ok(template !== null)
 		assert.equal(template.isGlobalDefault, true)
-		assert.ok(template.content.startsWith('## Bienvenue'))
+		assert.ok(template.content.startsWith('**Vous êtes à présent banni'))
 	})
 
 	test('get renvoie null pour une clé inconnue', async () => {
@@ -79,7 +79,7 @@ describe('TemplateRepository (base réelle)', { skip: databaseUrl === undefined 
 		const guildId = newGuildId()
 		await repository.upsert(buildUpsertInput(guildId))
 		await repository.upsert(buildUpsertInput(guildId, { content: 'Nouveau contenu' }))
-		const template = await repository.get(guildId, 'bvn')
+		const template = await repository.get(guildId, 'ban_scam')
 		assert.ok(template !== null)
 		assert.equal(template.content, 'Nouveau contenu')
 		assert.equal(template.isGlobalDefault, false)
@@ -99,11 +99,12 @@ describe('TemplateRepository (base réelle)', { skip: databaseUrl === undefined 
 		assert.equal(new Set(keys).size, keys.length)
 		assert.equal(templates.find((template) => template.key === 'ban')?.isGlobalDefault, false)
 		assert.equal(
-			templates.find((template) => template.key === 'bvn')?.content,
+			templates.find((template) => template.key === 'ban_scam')?.content,
 			'Contenu personnalisé',
 		)
+		const untouched = await repository.list(newGuildId())
 		assert.equal(
-			templates.find((template) => template.key === 'rules_1')?.isGlobalDefault,
+			untouched.find((template) => template.key === 'ban_scam')?.isGlobalDefault,
 			true,
 		)
 	})
@@ -111,13 +112,13 @@ describe('TemplateRepository (base réelle)', { skip: databaseUrl === undefined 
 	test('delete supprime uniquement la surcharge du serveur', async () => {
 		const guildId = newGuildId()
 		await repository.upsert(buildUpsertInput(guildId))
-		assert.equal(await repository.delete(guildId, 'bvn'), true)
-		assert.equal(await repository.delete(guildId, 'bvn'), false)
-		assert.equal((await repository.get(guildId, 'bvn'))?.isGlobalDefault, true)
+		assert.equal(await repository.delete(guildId, 'ban_scam'), true)
+		assert.equal(await repository.delete(guildId, 'ban_scam'), false)
+		assert.equal((await repository.get(guildId, 'ban_scam'))?.isGlobalDefault, true)
 	})
 
 	test('delete ne touche jamais aux modèles globaux', async () => {
-		assert.equal(await repository.delete('0', 'bvn'), false)
-		assert.notEqual(await repository.get(newGuildId(), 'bvn'), null)
+		assert.equal(await repository.delete('0', 'ban_scam'), false)
+		assert.notEqual(await repository.get(newGuildId(), 'ban_scam'), null)
 	})
 })
