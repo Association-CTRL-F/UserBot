@@ -1,35 +1,35 @@
 {
-  "timezone": "",
-  "richPresenceText": "",
+  "timezone": "Europe/Paris",
+  "richPresenceText": "Entraide informatique",
   "guild": {
-    "GUILD_ID": "",
-    "TIMEOUT_JOIN": "",
-    "COMMANDS_PREFIX": "",
+    "GUILD_ID": "123456789012345678",
+    "TIMEOUT_JOIN": "30m",
+    "COMMANDS_PREFIX": "!",
     "channels": {
-      "LEAVE_JOIN_CHANNEL_ID": "",
-      "REPORT_CHANNEL_ID": "",
-      "LOGS_MESSAGES_CHANNEL_ID": "",
-      "LOGS_BANS_CHANNEL_ID": "",
-      "LOGS_ROLES_CHANNEL_ID": "",
-      "MEDIATION_CHANNEL_ID": "",
-      "CONFIG_CHANNEL_ID": "",
-      "UPGRADE_CHANNEL_ID": "",
-      "BLABLA_CHANNEL_ID": "",
-      "BP_CHANNEL_ID": ""
+      "LEAVE_JOIN_CHANNEL_ID": null,
+      "REPORT_CHANNEL_ID": null,
+      "LOGS_MESSAGES_CHANNEL_ID": null,
+      "LOGS_BANS_CHANNEL_ID": null,
+      "LOGS_ROLES_CHANNEL_ID": null,
+      "MEDIATION_CHANNEL_ID": null,
+      "CONFIG_CHANNEL_ID": null,
+      "UPGRADE_CHANNEL_ID": null,
+      "BLABLA_CHANNEL_ID": null,
+      "BP_CHANNEL_ID": null
     },
     "roles": {
-      "MEMBER_ROLE_ID": "",
-      "JOIN_ROLE_ID": "",
-      "MUTED_ROLE_ID": "",
-      "STAFF_EDITEURS_ROLE_ID": "",
-      "MODO_ROLE_ID": "",
-      "CERTIF_ROLE_ID": ""
+      "MEMBER_ROLE_ID": null,
+      "JOIN_ROLE_ID": null,
+      "MUTED_ROLE_ID": null,
+      "STAFF_EDITEURS_ROLE_ID": null,
+      "MODO_ROLE_ID": null,
+      "CERTIF_ROLE_ID": null
     },
     "managers": {
-      "VOICE_MANAGER_CHANNELS_IDS": "",
-      "NOLOGS_MANAGER_CHANNELS_IDS": "",
-      "NOTEXT_MANAGER_CHANNELS_IDS": "",
-      "THREADS_MANAGER_CHANNELS_IDS": ""
+      "VOICE_MANAGER_CHANNELS_IDS": [],
+      "NOLOGS_MANAGER_CHANNELS_IDS": [],
+      "NOTEXT_MANAGER_CHANNELS_IDS": [],
+      "THREADS_MANAGER_CHANNELS_IDS": []
     }
   }
 }

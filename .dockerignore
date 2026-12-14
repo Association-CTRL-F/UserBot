@@ -1,7 +1,17 @@
-# On ignore tous les fichiers
-*
+.git
+.github
+node_modules
+coverage
+dist
+*.log
+.DS_Store
+config/env/bot.env
+config/env/config.json
+config/env/config_dev.json
+config/env/banEmotesAtJoin.json
+config/BDD/legacy
+legacy
 
-# Sauf
-!src/
-!package.json
-!package-lock.json
+# Fichiers de test, inutiles à l’exécution
+src/**/*.spec.ts
+src/**/*_factory.ts
