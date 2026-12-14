@@ -1031,33 +1031,69 @@ DROP PROCEDURE IF EXISTS ub_migrate_v6$$
 CREATE PROCEDURE ub_migrate_v6()
 BEGIN
     -- Declencheurs de commandes : un par nom de commande, plus un par alias.
-    -- INSERT IGNORE : en cas de collision, le premier proprietaire garde le
-    -- declencheur (noms avant alias, puis par identifiant de commande).
+    -- Aucun arbitrage silencieux : si deux commandes differentes revendiquent le
+    -- meme declencheur (nom ou alias), la migration s'arrete AVANT toute ecriture
+    -- et liste les conflits ; il faut les corriger dans custom_commands puis relancer.
+    -- Seuls les doublons internes a une meme commande (alias egal a son nom, alias
+    -- repete) sont elimines sans bruit : ils ne changent rien a la commande appelee.
     IF EXISTS (
         SELECT 1 FROM information_schema.columns
         WHERE table_schema = DATABASE() AND table_name = 'custom_commands' AND column_name = 'aliases'
     ) THEN
-        INSERT IGNORE INTO custom_command_triggers (guild_id, command_id, trigger_name, is_primary)
-        SELECT guild_id, id, LOWER(TRIM(command_name)), 1
-        FROM custom_commands
-        ORDER BY id;
+        DROP TEMPORARY TABLE IF EXISTS ub_trigger_candidates;
+        CREATE TEMPORARY TABLE ub_trigger_candidates (
+            guild_id VARCHAR(20) NOT NULL,
+            command_id BIGINT UNSIGNED NOT NULL,
+            command_name VARCHAR(100) NOT NULL,
+            -- Meme collation que custom_command_triggers.trigger_name (unicite identique).
+            trigger_name VARCHAR(100) COLLATE utf8mb4_unicode_ci NOT NULL,
+            is_primary TINYINT(1) NOT NULL
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-        INSERT IGNORE INTO custom_command_triggers (guild_id, command_id, trigger_name, is_primary)
-        WITH RECURSIVE split (command_id, guild_id, position, item, rest) AS (
-            SELECT id, guild_id, 0, CAST('' AS CHAR(1000)), CAST(CONCAT(LEFT(aliases, 60000), ',') AS CHAR(60001))
+        INSERT INTO ub_trigger_candidates (guild_id, command_id, command_name, trigger_name, is_primary)
+        SELECT guild_id, id, command_name, LOWER(TRIM(command_name)), 1
+        FROM custom_commands;
+
+        INSERT INTO ub_trigger_candidates (guild_id, command_id, command_name, trigger_name, is_primary)
+        WITH RECURSIVE split (command_id, guild_id, command_name, position, item, rest) AS (
+            SELECT id, guild_id, command_name, 0, CAST('' AS CHAR(1000)), CAST(CONCAT(LEFT(aliases, 60000), ',') AS CHAR(60001))
             FROM custom_commands
             WHERE aliases IS NOT NULL AND TRIM(aliases) <> ''
             UNION ALL
-            SELECT command_id, guild_id, position + 1,
+            SELECT command_id, guild_id, command_name, position + 1,
                    CAST(TRIM(SUBSTRING_INDEX(rest, ',', 1)) AS CHAR(1000)),
                    CAST(SUBSTRING(rest, LOCATE(',', rest) + 1) AS CHAR(60001))
             FROM split
             WHERE rest <> ''
         )
-        SELECT guild_id, command_id, LOWER(item), 0
+        SELECT guild_id, command_id, command_name, LEFT(LOWER(item), 100), 0
         FROM split
-        WHERE position > 0 AND item <> ''
-        ORDER BY command_id, position;
+        WHERE position > 0 AND item <> '';
+
+        IF EXISTS (
+            SELECT 1 FROM ub_trigger_candidates
+            GROUP BY guild_id, trigger_name
+            HAVING COUNT(DISTINCT command_id) > 1
+        ) THEN
+            SELECT trigger_name AS declencheur_en_conflit,
+                   GROUP_CONCAT(DISTINCT CONCAT(command_name, ' (id ', command_id, ', ', IF(is_primary = 1, 'nom', 'alias'), ')')
+                                ORDER BY command_id SEPARATOR ' / ') AS commandes_concernees
+            FROM ub_trigger_candidates
+            GROUP BY guild_id, trigger_name
+            HAVING COUNT(DISTINCT command_id) > 1
+            ORDER BY trigger_name;
+            DROP TEMPORARY TABLE ub_trigger_candidates;
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = 'Migration v6 arretee : des noms ou alias de commandes personnalisees sont revendiques par plusieurs commandes (liste ci-dessus). Corrigez custom_commands puis relancez ; rien n a ete modifie pour ces commandes.';
+        END IF;
+
+        -- Plus aucun conflit entre commandes : IGNORE n'ecarte que les doublons internes.
+        INSERT IGNORE INTO custom_command_triggers (guild_id, command_id, trigger_name, is_primary)
+        SELECT guild_id, command_id, trigger_name, is_primary
+        FROM ub_trigger_candidates
+        ORDER BY is_primary DESC, command_id;
+
+        DROP TEMPORARY TABLE ub_trigger_candidates;
     END IF;
 
     IF EXISTS (

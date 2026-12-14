@@ -174,6 +174,14 @@ Les bases de modération et d'URLs courtes sont partagées avec d'autres service
 
 > ⚠️ **`migrate.sql` supprime définitivement les tables `cf_profiles` et `guild_settings` ainsi que la colonne `custom_commands.aliases`** (les alias deviennent des lignes de `custom_command_triggers`). L'ancien bot (version JavaScript) cesse alors de fonctionner. N'exécutez donc la migration qu'au moment où vous passez au nouveau bot, et **faites une sauvegarde complète avant**.
 
+> 🛑 **La migration s'arrête si deux commandes personnalisées se disputent un même déclencheur** (le nom de l'une est l'alias d'une autre, ou deux commandes ont le même alias). Avant, le bot répondait alors au hasard avec l'une ou l'autre. Désormais rien n'est tranché à votre place : la migration affiche la liste des conflits (`declencheur_en_conflit`, `commandes_concernees`) et n'écrit aucun déclencheur. Retirez l'alias en trop de la commande concernée, puis relancez. Exemple pour retirer l'alias `chaise` de la commande d'identifiant 71 :
+> ```sql
+> UPDATE custom_commands
+> SET aliases = NULLIF(TRIM(BOTH ',' FROM REPLACE(CONCAT(',', REPLACE(aliases, ' ', ''), ','), ',chaise,', ',')), '')
+> WHERE id = 71;
+> ```
+> Une fois migré, la base elle-même interdit qu'un même nom ou alias appartienne à deux commandes, et `/commands-admin` refuse un tel conflit en nommant le déclencheur concerné.
+
 > Le bot refuse de démarrer si la version du schéma de la base UserBot (table `schema_migrations`) est inférieure à 6. Les anciens scripts sont conservés dans [`config/BDD/legacy`](config/BDD/legacy) pour l'historique uniquement.
 
 ### Configuration
