@@ -6,6 +6,7 @@ import { buildSpamReportAssets } from './build_spam_report_assets.ts'
 import { buildSpamReportMessage } from './build_spam_report_message.ts'
 import type { CrossChannelSpamDetection } from './detection/detect_cross_channel_spam.ts'
 import { fetchSpamMessages } from './fetch_spam_messages.ts'
+import { postSpamReportExtraImages } from './post_spam_report_extra_images.ts'
 import { SpamReportRepository } from './spam_report_repository.ts'
 
 /**
@@ -59,7 +60,9 @@ export async function reportCrossChannelSpam(
 			deletedCount,
 			sanction,
 			attachmentLabels: assets.attachmentLabels,
-			embedImage: assets.embedImage,
+			galleryImages: assets.galleryImages,
+			extraImageCount: assets.extraImages.length,
+			droppedImageCount: assets.droppedImageCount,
 		}),
 	)
 
@@ -83,4 +86,7 @@ export async function reportCrossChannelSpam(
 			'Enregistrement du signalement de spam impossible : ses boutons ne fonctionneront pas',
 		)
 	}
+
+	// Après l'enregistrement : les boutons du rapport fonctionnent sans attendre les envois.
+	await postSpamReportExtraImages(reportMessage, assets.extraImages, member.displayName, context)
 }
