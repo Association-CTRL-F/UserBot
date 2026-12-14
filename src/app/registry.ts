@@ -60,6 +60,7 @@ import { setupCommand } from '../features/setup/setup_command.ts'
 import { messageReactionAddEvent } from '../features/messages/message_reaction_add_event.ts'
 import { spamActionButton } from '../features/spam/spam_action_button.ts'
 import { messageCreateEvent } from '../features/messages/message_create_event.ts'
+import { spamMessageUpdateEvent } from '../features/spam/spam_message_update_event.ts'
 import { pingCommand } from '../features/info/ping_command.ts'
 import { clientErrorEvent } from './events/client_error_event.ts'
 import { clientReadyEvent } from './events/client_ready_event.ts'
@@ -137,6 +138,7 @@ export const registry: Registry = {
 		clientErrorEvent,
 		shardErrorEvent,
 		messageCreateEvent,
+		spamMessageUpdateEvent,
 		messageReactionAddEvent,
 		voiceStateUpdateEvent,
 		channelDeleteEvent,

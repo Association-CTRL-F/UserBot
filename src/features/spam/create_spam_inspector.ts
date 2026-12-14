@@ -1,5 +1,6 @@
+import type { Message } from 'discord.js'
+import type { AppContext } from '../../app/app_context.ts'
 import { TtlMap } from '../../core/cache/ttl_map.ts'
-import type { MessageStep } from '../messages/message_step.ts'
 import { buildSpamPayload } from './detection/build_spam_payload.ts'
 import { createAttachmentAnalyzer } from './detection/create_attachment_analyzer.ts'
 import { detectCrossChannelSpam } from './detection/detect_cross_channel_spam.ts'
@@ -8,23 +9,39 @@ import { SPAM_THRESHOLDS } from './detection/spam_thresholds.ts'
 import { isSpamImmune } from './is_spam_immune.ts'
 import { reportCrossChannelSpam } from './report_cross_channel_spam.ts'
 
+export type SpamInspector = {
+	/**
+	 * Inscrit le contenu du message dans l'historique de son auteur et signale un spam
+	 * cross-salons. `seenAt` : création du message, ou date de sa modification.
+	 * Renvoie `true` quand un spam a été signalé (messages supprimés).
+	 */
+	readonly inspect: (
+		message: Message<true>,
+		context: AppContext,
+		seenAt: number,
+	) => Promise<boolean>
+}
+
 /**
- * Étape anti-spam du pipeline des messages : détecte un même message posté dans plusieurs
- * salons en peu de temps. L'historique et le cache d'analyse appartiennent à l'étape créée.
- * Renvoie `stop` quand un spam a été détecté (messages supprimés), `continue` sinon.
+ * Crée l'inspecteur anti-spam, avec l'historique des membres et le cache d'analyse des pièces
+ * jointes. Une seule instance doit servir aux nouveaux messages et aux messages modifiés.
  */
-export function createSpamMessageStep(): MessageStep {
+export function createSpamInspector(): SpamInspector {
 	const analyzer = createAttachmentAnalyzer()
 	// Un historique n'a de sens que pendant la fenêtre de détection : même durée de vie.
 	const histories = new TtlMap<string, readonly SpamHistoryEntry[]>()
 
 	return {
-		name: 'spam',
-		run: async (message, context) => {
-			const { member } = message
+		inspect: async (message, context, seenAt) => {
 			const hasContent = message.content.trim() !== '' || message.attachments.size > 0
-			if (!hasContent || isSpamImmune(member, context.config.current.guild.roles)) {
-				return 'continue'
+			if (!hasContent) {
+				return false
+			}
+			const member =
+				message.member ??
+				(await message.guild.members.fetch(message.author.id).catch(() => null))
+			if (isSpamImmune(member, context.config.current.guild.roles)) {
+				return false
 			}
 
 			const analyses = await Promise.all(
@@ -33,7 +50,7 @@ export function createSpamMessageStep(): MessageStep {
 			const current: SpamHistoryEntry = {
 				messageId: message.id,
 				channelId: message.channelId,
-				createdTimestamp: message.createdTimestamp,
+				createdTimestamp: seenAt,
 				payload: buildSpamPayload(message.content, analyses),
 			}
 
@@ -43,10 +60,10 @@ export function createSpamMessageStep(): MessageStep {
 			histories.set(key, outcome.history, SPAM_THRESHOLDS.windowMs)
 
 			if (outcome.detection === null || member === null) {
-				return 'continue'
+				return false
 			}
 			await reportCrossChannelSpam(message, member, outcome.detection, context)
-			return 'stop'
+			return true
 		},
 	}
 }

@@ -24,6 +24,7 @@ export type SpamDetectionOutcome = {
 /**
  * Ajoute `current` à l'historique du membre (fenêtre glissante, taille bornée) et cherche
  * au moins `minMessages` messages similaires répartis sur `minChannels` salons.
+ * Un message modifié remplace sa version précédente : c'est le contenu actuel qui compte.
  */
 export function detectCrossChannelSpam(
 	previous: readonly SpamHistoryEntry[],
@@ -31,7 +32,11 @@ export function detectCrossChannelSpam(
 ): SpamDetectionOutcome {
 	const now = current.createdTimestamp
 	const history = previous
-		.filter((entry) => now - entry.createdTimestamp <= SPAM_THRESHOLDS.windowMs)
+		.filter(
+			(entry) =>
+				entry.messageId !== current.messageId &&
+				now - entry.createdTimestamp <= SPAM_THRESHOLDS.windowMs,
+		)
 		.concat(current)
 		.slice(-SPAM_THRESHOLDS.trackLimit)
 

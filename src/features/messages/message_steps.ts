@@ -5,7 +5,7 @@ import { createCustomCommandMessageStep } from '../custom_commands/custom_comman
 import { mentionGreetingMessageStep } from '../greetings/mention_greeting_message_step.ts'
 import { joinRoleMessageStep } from '../onboarding/join_role_message_step.ts'
 import { quotesMessageStep } from '../quotes/quotes_message_step.ts'
-import { createSpamMessageStep } from '../spam/create_spam_message_step.ts'
+import { spamMessageStep } from '../spam/spam_message_step.ts'
 import { usernameMessageStep } from '../usernames/username_message_step.ts'
 import type { MessageStep } from './message_step.ts'
 
@@ -14,7 +14,7 @@ import type { MessageStep } from './message_step.ts'
  * une étape qui supprime ou consomme le message arrête la suite.
  */
 export const messageSteps: readonly MessageStep[] = [
-	createSpamMessageStep(),
+	spamMessageStep,
 	usernameMessageStep,
 	joinRoleMessageStep,
 	notextMessageStep,
