@@ -1,5 +1,5 @@
 import type { Kysely } from 'kysely'
-import type { ModerationDatabase } from '../../core/database/moderation_database.ts'
+import type { ModerationDatabase } from '../../../core/database/moderation_database.ts'
 
 export type BanLogInput = {
 	readonly discordId: string
@@ -33,5 +33,23 @@ export class BansLogRepository {
 				timestamp: input.timestamp,
 			})
 			.execute()
+	}
+
+	/**
+	 * Retire les lignes du membre. `bans_logs` sert de liste des bannissements en cours pour le
+	 * site de modération externe : un déban doit donc la vider.
+	 */
+	async deleteByDiscordId(discordId: string): Promise<void> {
+		await this.#db.deleteFrom('bans_logs').where('discord_id', '=', discordId).execute()
+	}
+
+	/** Nombre de bannissements enregistrés pour ce membre. */
+	async countByDiscordId(discordId: string): Promise<number> {
+		const row = await this.#db
+			.selectFrom('bans_logs')
+			.select((eb) => eb.fn.countAll<string>().as('total'))
+			.where('discord_id', '=', discordId)
+			.executeTakeFirst()
+		return Number(row?.total ?? 0)
 	}
 }

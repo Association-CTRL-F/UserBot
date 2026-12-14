@@ -1,11 +1,13 @@
-import { DiscordAPIError, RESTJSONErrorCodes } from 'discord.js'
+import { AttachmentBuilder, DiscordAPIError, RESTJSONErrorCodes } from 'discord.js'
 import type { EmbedBuilder, Guild, GuildMember } from 'discord.js'
-import type { AppContext } from '../../app/app_context.ts'
+import type { AppContext } from '../../../app/app_context.ts'
+import type { ProofFile } from '../download_proof.ts'
 import { BanFailedError } from './ban_failed_error.ts'
 import { BanTargetNotAllowedError } from './ban_target_not_allowed_error.ts'
 import { BansLogRepository } from './bans_log_repository.ts'
+import { postToBansLogChannel } from './post_to_bans_log_channel.ts'
 import { buildBanLogEmbed } from './build_ban_log_embed.ts'
-import { ensureTargetHierarchy } from './ensure_target_hierarchy.ts'
+import { ensureTargetHierarchy } from '../ensure_target_hierarchy.ts'
 import { sendBanDm } from './send_ban_dm.ts'
 import type { BanDmStatus } from './send_ban_dm.ts'
 
@@ -21,6 +23,8 @@ export type BanMemberInput = {
 	readonly deleteMessageSeconds: number
 	/** Message privé envoyé avant le ban ; `null` pour ne rien envoyer. */
 	readonly dmEmbed: EmbedBuilder | null
+	/** Preuve ré-envoyée en fichier avec le log de bannissement. */
+	readonly proof?: ProofFile | null
 }
 
 export type BanMemberResult = {
@@ -29,24 +33,6 @@ export type BanMemberResult = {
 	readonly banLogSaved: boolean
 	/** Faux si le salon de logs est absent ou si l'envoi a échoué. */
 	readonly logPosted: boolean
-}
-
-async function postBanLog(input: Readonly<BanMemberInput>, embed: EmbedBuilder): Promise<boolean> {
-	const channelId = input.context.config.current.guild.channels.LOGS_BANS_CHANNEL_ID
-	const channel = channelId === null ? undefined : input.guild.channels.cache.get(channelId)
-	if (!channel?.isTextBased()) {
-		return false
-	}
-	try {
-		await channel.send({ embeds: [embed] })
-		return true
-	} catch (error) {
-		input.context.logger.warn(
-			{ error, channelId },
-			'Publication du log de bannissement impossible',
-		)
-		return false
-	}
 }
 
 /**
@@ -115,15 +101,20 @@ export async function banMember(input: Readonly<BanMemberInput>): Promise<BanMem
 		)
 	}
 
-	const logPosted = await postBanLog(
-		input,
-		buildBanLogEmbed({
-			moderator: moderator.user,
-			targetUser,
-			targetUserId,
-			logReason: input.logReason,
-		}),
-	)
+	const logPosted = await postToBansLogChannel(context, guild, {
+		embeds: [
+			buildBanLogEmbed({
+				moderator: moderator.user,
+				targetUser,
+				targetUserId,
+				logReason: input.logReason,
+				proofImageName: input.proof?.isImage === true ? input.proof.name : null,
+			}),
+		],
+		files: input.proof
+			? [new AttachmentBuilder(input.proof.data, { name: input.proof.name })]
+			: [],
+	})
 
 	return { dmStatus: dm.status, banLogSaved, logPosted }
 }

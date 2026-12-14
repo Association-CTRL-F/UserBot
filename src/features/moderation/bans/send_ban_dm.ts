@@ -1,6 +1,6 @@
 import { DiscordAPIError, RESTJSONErrorCodes } from 'discord.js'
 import type { EmbedBuilder, GuildMember, Message } from 'discord.js'
-import type { Logger } from '../../core/logger/logger.ts'
+import type { Logger } from '../../../core/logger/logger.ts'
 
 export type BanDmStatus = 'not_requested' | 'sent' | 'member_not_found' | 'blocked' | 'failed'
 
