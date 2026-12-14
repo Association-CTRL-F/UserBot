@@ -56,6 +56,7 @@ import { staffCommand } from '../features/staff/staff_roles_command.ts'
 import { giveMemberRoleCommand } from '../features/staff/give_member_role_command.ts'
 import { staffRolesSelect } from '../features/staff/staff_roles_select.ts'
 import { doctorCommand } from '../features/setup/doctor_command.ts'
+import { setupCommand } from '../features/setup/setup_command.ts'
 import { messageReactionAddEvent } from '../features/messages/message_reaction_add_event.ts'
 import { spamActionButton } from '../features/spam/spam_action_button.ts'
 import { messageCreateEvent } from '../features/messages/message_create_event.ts'
@@ -79,6 +80,7 @@ export const registry: Registry = {
 	commands: [
 		pingCommand,
 		doctorCommand,
+		setupCommand,
 		banCommand,
 		unbanCommand,
 		banScamCommand,

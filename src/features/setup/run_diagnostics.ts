@@ -5,12 +5,11 @@ import type { Kysely } from 'kysely'
 import type { AppContext } from '../../app/app_context.ts'
 import { MIN_SCHEMA_VERSION } from '../../core/database/min_schema_version.ts'
 import { readSchemaVersion } from '../../core/database/read_schema_version.ts'
-
-export type DiagnosticLine = {
-	readonly status: 'ok' | 'error' | 'skipped'
-	readonly label: string
-	readonly detail?: string
-}
+import { checkJoinBanEmotes } from './check_join_ban_emotes.ts'
+import { describeJoinTimeout } from './describe_join_timeout.ts'
+import { checkStuckItems } from './check_stuck_items.ts'
+import { checkTemplates } from './check_templates.ts'
+import type { DiagnosticLine } from './diagnostic_line.ts'
 
 const REQUIRED_PERMISSIONS = [
 	['ViewChannel', PermissionFlagsBits.ViewChannel],
@@ -104,27 +103,33 @@ export async function runDiagnostics(
 	guild: Guild,
 ): Promise<readonly DiagnosticLine[]> {
 	const config = context.config.current.guild
-	const [databases, schema, channels, roles, managers] = await Promise.all([
-		Promise.all([
-			pingDatabase('Base userbot', context.db.userbot),
-			pingDatabase('Base moderation', context.db.moderation),
-			pingDatabase('Base urls_api', context.db.urlsApi),
-		]),
-		checkSchema(context),
-		Promise.all(
-			Object.entries(config.channels).map(([key, id]) =>
-				checkId(`Salon ${key}`, id, (value) => guild.channels.fetch(value)),
+	const [databases, schema, channels, roles, managers, emotes, templates, stuck] =
+		await Promise.all([
+			Promise.all([
+				pingDatabase('Base userbot', context.db.userbot),
+				pingDatabase('Base moderation', context.db.moderation),
+				pingDatabase('Base urls_api', context.db.urlsApi),
+			]),
+			checkSchema(context),
+			Promise.all(
+				Object.entries(config.channels).map(([key, id]) =>
+					checkId(`Salon ${key}`, id, (value) => guild.channels.fetch(value)),
+				),
 			),
-		),
-		Promise.all(
-			Object.entries(config.roles).map(([key, id]) =>
-				checkId(`Rôle ${key}`, id, (value) => guild.roles.fetch(value)),
+			Promise.all(
+				Object.entries(config.roles).map(([key, id]) =>
+					checkId(`Rôle ${key}`, id, (value) => guild.roles.fetch(value)),
+				),
 			),
-		),
-		Promise.all(
-			Object.entries(config.managers).map(([key, ids]) => checkManagerList(guild, key, ids)),
-		),
-	])
+			Promise.all(
+				Object.entries(config.managers).map(([key, ids]) =>
+					checkManagerList(guild, key, ids),
+				),
+			),
+			checkJoinBanEmotes(context),
+			checkTemplates(context),
+			checkStuckItems(context),
+		])
 
 	const discord: DiagnosticLine = {
 		status: context.client.isReady() ? 'ok' : 'error',
@@ -143,5 +148,9 @@ export async function runDiagnostics(
 		...roles,
 		...managers,
 		checkBotPermissions(guild),
+		describeJoinTimeout(config.TIMEOUT_JOIN),
+		emotes,
+		templates,
+		...stuck,
 	]
 }
