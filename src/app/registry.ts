@@ -1,3 +1,10 @@
+import { guildBanAddEvent } from '../features/logs/guild_ban_add_event.ts'
+import { guildBanRemoveEvent } from '../features/logs/guild_ban_remove_event.ts'
+import { messageDeleteEvent } from '../features/logs/message_delete_event.ts'
+import { memberJoinEvent } from '../features/onboarding/member_join_event.ts'
+import { memberLeaveEvent } from '../features/onboarding/member_leave_event.ts'
+import { memberUpdateEvent } from '../features/onboarding/member_update_event.ts'
+import { joinRoleStartupEvent } from '../features/onboarding/join_role_startup_event.ts'
 import { remindCommand } from '../features/reminders/remind_command.ts'
 import { giveawayCommand } from '../features/giveaways/giveaway_command.ts'
 import { voteCommand } from '../features/votes/vote_command.ts'
@@ -133,5 +140,12 @@ export const registry: Registry = {
 		channelDeleteEvent,
 		channelUpdateEvent,
 		voiceChannelsStartupEvent,
+		guildBanAddEvent,
+		guildBanRemoveEvent,
+		messageDeleteEvent,
+		memberJoinEvent,
+		memberLeaveEvent,
+		memberUpdateEvent,
+		joinRoleStartupEvent,
 	],
 }

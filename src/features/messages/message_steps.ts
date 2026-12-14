@@ -6,6 +6,7 @@ import { mentionGreetingMessageStep } from '../greetings/mention_greeting_messag
 import { joinRoleMessageStep } from '../onboarding/join_role_message_step.ts'
 import { quotesMessageStep } from '../quotes/quotes_message_step.ts'
 import { createSpamMessageStep } from '../spam/create_spam_message_step.ts'
+import { usernameMessageStep } from '../usernames/username_message_step.ts'
 import type { MessageStep } from './message_step.ts'
 
 /**
@@ -14,6 +15,7 @@ import type { MessageStep } from './message_step.ts'
  */
 export const messageSteps: readonly MessageStep[] = [
 	createSpamMessageStep(),
+	usernameMessageStep,
 	joinRoleMessageStep,
 	notextMessageStep,
 	autoThreadMessageStep,

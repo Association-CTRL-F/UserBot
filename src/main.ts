@@ -1,3 +1,4 @@
+import { joinBanExpirationJob } from './features/join_ban/join_ban_expiration_job.ts'
 import { reminderJob } from './features/reminders/reminder_job.ts'
 import { giveawayJob } from './features/giveaways/giveaway_job.ts'
 import type { Server } from 'node:http'
@@ -67,6 +68,7 @@ async function main(): Promise<void> {
 					scheduledTasksJob,
 					reminderJob,
 					giveawayJob,
+					joinBanExpirationJob,
 				],
 				logger,
 			}),
