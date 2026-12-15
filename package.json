@@ -1,6 +1,6 @@
 {
 	"name": "userbot",
-	"version": "26.12.3",
+	"version": "26.12.4",
 	"description": "UserBot",
 	"type": "module",
 	"main": "src/main.ts",
