@@ -1,9 +1,9 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { readFile } from 'node:fs/promises'
 import type { Logger } from '../logger/logger.ts'
 import { guildConfigSchema } from './guild_config_schema.ts'
 import type { GuildConfig } from './guild_config_schema.ts'
 import { InvalidConfigError } from './invalid_config_error.ts'
+import { writeConfigFile } from './write_config_file.ts'
 
 function parseCandidate(candidate: unknown): GuildConfig {
 	const result = guildConfigSchema.safeParse(candidate)
@@ -18,12 +18,14 @@ function parseCandidate(candidate: unknown): GuildConfig {
 
 export class ConfigStore {
 	readonly #path: string
+	readonly #logger: Logger
 	#current: GuildConfig
 	#queue: Promise<unknown> = Promise.resolve()
 
-	private constructor(path: string, current: GuildConfig) {
+	private constructor(path: string, current: GuildConfig, logger: Logger) {
 		this.#path = path
 		this.#current = current
+		this.#logger = logger
 	}
 
 	static async load(path: string, logger: Logger): Promise<ConfigStore> {
@@ -51,7 +53,7 @@ export class ConfigStore {
 		}
 		const config = parseCandidate(parsed)
 		logger.info({ path }, 'Configuration du serveur chargée')
-		return new ConfigStore(path, config)
+		return new ConfigStore(path, config, logger)
 	}
 
 	get current(): GuildConfig {
@@ -65,21 +67,11 @@ export class ConfigStore {
 	update(change: (current: GuildConfig) => unknown): Promise<GuildConfig> {
 		const run = this.#queue.then(async () => {
 			const next = parseCandidate(change(this.#current))
-			await this.#write(next)
+			await writeConfigFile(this.#path, `${JSON.stringify(next, null, '\t')}\n`, this.#logger)
 			this.#current = next
 			return next
 		})
 		this.#queue = run.catch(() => undefined)
 		return run
-	}
-
-	async #write(config: GuildConfig): Promise<void> {
-		await mkdir(dirname(this.#path), { recursive: true })
-		const temporaryPath = `${this.#path}.${process.pid}.tmp`
-		await writeFile(temporaryPath, `${JSON.stringify(config, null, '\t')}\n`, {
-			encoding: 'utf8',
-			mode: 0o600,
-		})
-		await rename(temporaryPath, this.#path)
 	}
 }
