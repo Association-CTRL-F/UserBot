@@ -12,9 +12,9 @@ import { RuntimeState } from './app/runtime_state.ts'
 import { shutdown } from './app/shutdown.ts'
 import { AuditRepository } from './core/audit/audit_repository.ts'
 import { auditRetentionJob } from './core/audit/audit_retention_job.ts'
-import { ConfigOverrideRepository } from './core/config/config_override_repository.ts'
 import { ConfigStore } from './core/config/config_store.ts'
 import { loadEnv } from './core/config/load_env.ts'
+import { StoredConfigRepository } from './core/config/stored_config_repository.ts'
 import { assertSchemaVersion } from './core/database/assert_schema_version.ts'
 import { createDatabases } from './core/database/create_databases.ts'
 import type { Databases } from './core/database/create_databases.ts'
@@ -52,7 +52,7 @@ async function main(): Promise<void> {
 		await assertSchemaVersion(databases.userbot)
 		const config = await ConfigStore.load({
 			path: env.CONFIG_PATH,
-			source: new ConfigOverrideRepository(databases.userbot),
+			source: new StoredConfigRepository(databases.userbot),
 			logger,
 		})
 		client = createClient()

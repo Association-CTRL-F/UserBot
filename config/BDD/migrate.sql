@@ -1186,19 +1186,18 @@ INSERT IGNORE INTO message_templates (guild_id, template_key, content) VALUES
 INSERT IGNORE INTO schema_migrations (version, name) VALUES (6, 'refonte_typescript');
 
 -- ============================================================================
--- SCHEMA V7 : valeurs de configuration modifiees par /setup, prioritaires sur
--- config.json (gere par l'infra). Table neuve, aucune donnee a migrer.
+-- SCHEMA V7 : configuration complete enregistree par /setup ; si elle existe,
+-- elle remplace config.json (gere par l'infra). Table neuve, aucune donnee a migrer.
 -- ============================================================================
-CREATE TABLE IF NOT EXISTS guild_config_overrides (
+CREATE TABLE IF NOT EXISTS guild_config (
     guild_id VARCHAR(20) NOT NULL,
-    setting_key VARCHAR(100) NOT NULL,
-    value_json JSON NOT NULL,
+    config_json JSON NOT NULL,
     updated_by_user_id VARCHAR(20) NULL,
     updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
-    PRIMARY KEY (guild_id, setting_key)
+    PRIMARY KEY (guild_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT IGNORE INTO schema_migrations (version, name) VALUES (7, 'guild_config_overrides');
+INSERT IGNORE INTO schema_migrations (version, name) VALUES (7, 'guild_config');
 
 SET SESSION sql_notes = @UB_PREVIOUS_SQL_NOTES;
 

@@ -72,7 +72,11 @@ export const guildConfigSchema = z.object({
 		.string()
 		.refine(isValidTimezone, 'doit être un fuseau horaire valide')
 		.default('Europe/Paris'),
-	richPresenceText: z.string().default(''),
+	// `null` : clé vide dans l'inventaire Ansible (`richPresenceText:`), comme une chaîne vide.
+	richPresenceText: z
+		.union([z.null(), z.string()])
+		.transform((value) => value ?? '')
+		.prefault(''),
 	guild: z.object({
 		GUILD_ID: discordId,
 		// Chaîne conservée telle quelle (ex. « 30m ») ; durée du rôle d'arrivée, au moins une minute.

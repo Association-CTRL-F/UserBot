@@ -1,50 +1,53 @@
 import { isDeepStrictEqual } from 'node:util'
 import type { Logger } from '../logger/logger.ts'
-import { applyConfigOverrides } from './apply_config_overrides.ts'
-import type { ConfigOverride, ConfigOverrideSource } from './config_override.ts'
-import { diffConfigOverrides } from './diff_config_overrides.ts'
+import { diffConfigKeys } from './diff_config_keys.ts'
 import type { GuildConfig } from './guild_config_schema.ts'
 import { InvalidConfigError } from './invalid_config_error.ts'
-import { OVERRIDABLE_CONFIG_KEYS } from './overridable_config_keys.ts'
 import { parseGuildConfig } from './parse_guild_config.ts'
 import { readConfigFile } from './read_config_file.ts'
-import { readConfigValue } from './read_config_value.ts'
+import type { StoredConfigSource } from './stored_config.ts'
 
-/** Surcharge en base, avec la valeur qu'elle remplace dans config.json. */
-export type ConfigOverrideView = ConfigOverride & { readonly fileValue: unknown }
+/** D'où vient la configuration en vigueur. */
+export type ConfigOrigin =
+	| { readonly kind: 'file' }
+	| {
+			readonly kind: 'database'
+			readonly updatedBy: string | null
+			readonly updatedAt: Date
+			/** Clés dont la valeur de config.json n'est pas appliquée. */
+			readonly differsFromFile: readonly string[]
+	  }
 
 type LoadOptions = {
 	readonly path: string
-	readonly source: ConfigOverrideSource
+	readonly source: StoredConfigSource
 	readonly logger: Logger
 }
 
-function valuesOf(overrides: ReadonlyMap<string, ConfigOverride>): Map<string, unknown> {
-	return new Map([...overrides].map(([key, override]) => [key, override.value]))
-}
+type StoredMeta = { readonly updatedBy: string | null; readonly updatedAt: Date }
 
 /**
- * Configuration du serveur : config.json (géré par l'infra, en lecture seule) est la base, les
- * valeurs modifiées par /setup sont stockées en base et passent devant. Seules les clés qui
- * diffèrent du fichier sont gardées en base.
+ * Configuration du serveur. config.json (déployé par l'infra, jamais écrit par le bot) sert tant
+ * qu'il n'y a pas de configuration en base ; dès que /setup en enregistre une, c'est elle qui
+ * est utilisée, en entier, jusqu'à `/setup reset`.
  */
 export class ConfigStore {
 	readonly #file: GuildConfig
-	readonly #source: ConfigOverrideSource
+	readonly #source: StoredConfigSource
 	readonly #logger: Logger
-	#overrides: ReadonlyMap<string, ConfigOverride>
+	#stored: StoredMeta | null
 	#current: GuildConfig
 	#queue: Promise<unknown> = Promise.resolve()
 
 	private constructor(
 		file: GuildConfig,
-		overrides: ReadonlyMap<string, ConfigOverride>,
 		current: GuildConfig,
+		stored: StoredMeta | null,
 		options: Readonly<LoadOptions>,
 	) {
 		this.#file = file
-		this.#overrides = overrides
 		this.#current = current
+		this.#stored = stored
 		this.#source = options.source
 		this.#logger = options.logger
 	}
@@ -52,115 +55,97 @@ export class ConfigStore {
 	static async load(options: Readonly<LoadOptions>): Promise<ConfigStore> {
 		const { path, source, logger } = options
 		const file = await readConfigFile(path)
-		const known = new Set(OVERRIDABLE_CONFIG_KEYS)
-		const rows = await source.list(file.guild.GUILD_ID)
-		const ignored = rows.filter((row) => !known.has(row.key)).map((row) => row.key)
-		if (ignored.length > 0) {
-			logger.warn(
-				{ keys: ignored },
-				'Valeurs de configuration en base ignorées : clés inconnues de cette version',
+		const guildId = file.guild.GUILD_ID
+		const stored = await source.find(guildId)
+		if (stored === null) {
+			logger.info(
+				{ path },
+				'Configuration chargée depuis config.json (aucune configuration en base)',
 			)
+			return new ConfigStore(file, file, null, options)
 		}
-		const overrides = new Map(
-			rows.filter((row) => known.has(row.key)).map((row) => [row.key, row]),
-		)
-		let current: GuildConfig
+		let config: GuildConfig
 		try {
-			current = parseGuildConfig(applyConfigOverrides(file, valuesOf(overrides)))
+			config = parseGuildConfig(stored.config)
 		} catch (error) {
-			const keys = [...overrides.keys()].join(', ')
 			throw new InvalidConfigError(
-				`Les valeurs en base (table guild_config_overrides : ${keys}) rendent la configuration invalide`,
+				`La configuration en base (table guild_config, serveur ${guildId}) est invalide : corrigez-la, ou supprimez la ligne pour revenir à config.json`,
 				{ cause: error },
 			)
 		}
-		if (overrides.size > 0) {
-			logger.info(
-				{ path, keys: [...overrides.keys()] },
-				`Utilisation de la configuration en base pour ${overrides.size} clé(s), prioritaire sur config.json`,
+		if (config.guild.GUILD_ID !== guildId) {
+			throw new InvalidConfigError(
+				`La configuration en base du serveur ${guildId} porte GUILD_ID ${config.guild.GUILD_ID} : corrigez la table guild_config`,
 			)
-		} else {
-			logger.info({ path }, 'Configuration du serveur chargée depuis config.json')
 		}
-		return new ConfigStore(file, overrides, current, options)
+		const meta = { updatedBy: stored.updatedBy, updatedAt: stored.updatedAt }
+		logger.info(
+			{ ...meta, path, differsFromFile: diffConfigKeys(file, config) },
+			'Utilisation de la configuration en base (enregistrée par /setup) : config.json est ignoré',
+		)
+		return new ConfigStore(file, config, meta, options)
 	}
 
 	get current(): GuildConfig {
 		return this.#current
 	}
 
-	/** Valeurs en base, triées par clé. */
-	get overrides(): readonly ConfigOverrideView[] {
-		return [...this.#overrides.values()]
-			.map((override) => ({
-				...override,
-				fileValue: readConfigValue(this.#file, override.key),
-			}))
-			.sort((left, right) => left.key.localeCompare(right.key))
+	get origin(): ConfigOrigin {
+		if (this.#stored === null) {
+			return { kind: 'file' }
+		}
+		return {
+			kind: 'database',
+			...this.#stored,
+			differsFromFile: diffConfigKeys(this.#file, this.#current),
+		}
 	}
 
 	/**
-	 * Valide le candidat AVANT toute écriture, enregistre en base les clés qui diffèrent du
-	 * fichier, puis seulement remplace la valeur en mémoire. Les mises à jour sont exécutées
-	 * l'une après l'autre.
+	 * Valide le candidat AVANT toute écriture, l'enregistre en entier en base (la configuration
+	 * en base est créée au premier changement), puis seulement remplace la valeur en mémoire.
+	 * Les mises à jour sont exécutées l'une après l'autre.
 	 */
 	update(
 		change: (current: GuildConfig) => unknown,
 		actorId: string | null,
 	): Promise<GuildConfig> {
-		return this.#enqueue(() => parseGuildConfig(change(this.#current)), actorId)
-	}
-
-	/** Supprime les valeurs en base de `keys` : ces clés reprennent la valeur de config.json. */
-	reset(keys: readonly string[], actorId: string | null): Promise<GuildConfig> {
-		return this.#enqueue(() => {
-			const remaining = new Map(this.#overrides)
-			for (const key of keys) {
-				remaining.delete(key)
+		return this.#enqueue(async () => {
+			const next = parseGuildConfig(change(this.#current))
+			if (next.guild.GUILD_ID !== this.#file.guild.GUILD_ID) {
+				throw new Error('GUILD_ID ne se modifie que dans config.json')
 			}
-			return parseGuildConfig(applyConfigOverrides(this.#file, valuesOf(remaining)))
-		}, actorId)
+			if (isDeepStrictEqual(next, this.#current)) {
+				return next
+			}
+			const at = new Date()
+			await this.#source.save(this.#file.guild.GUILD_ID, next, actorId, at)
+			this.#logger.info(
+				{ actorId, changed: diffConfigKeys(this.#current, next) },
+				'Configuration enregistrée en base',
+			)
+			this.#stored = { updatedBy: actorId, updatedAt: at }
+			return next
+		})
 	}
 
-	#enqueue(computeNext: () => GuildConfig, actorId: string | null): Promise<GuildConfig> {
+	/** Supprime la configuration en base : config.json redevient la configuration en vigueur. */
+	reset(actorId: string | null): Promise<GuildConfig> {
+		return this.#enqueue(async () => {
+			await this.#source.remove(this.#file.guild.GUILD_ID)
+			this.#logger.info({ actorId }, 'Configuration en base supprimée : retour à config.json')
+			this.#stored = null
+			return this.#file
+		})
+	}
+
+	#enqueue(compute: () => Promise<GuildConfig>): Promise<GuildConfig> {
 		const run = this.#queue.then(async () => {
-			const next = computeNext()
-			await this.#persist(next, actorId)
+			const next = await compute()
 			this.#current = next
 			return next
 		})
 		this.#queue = run.catch(() => undefined)
 		return run
-	}
-
-	async #persist(next: GuildConfig, actorId: string | null): Promise<void> {
-		const desired = diffConfigOverrides(this.#file, next)
-		const rebuilt = parseGuildConfig(applyConfigOverrides(this.#file, desired))
-		if (!isDeepStrictEqual(rebuilt, next)) {
-			throw new Error('Modification de configuration hors des clés modifiables à chaud')
-		}
-		const upserts = new Map(
-			[...desired].filter(
-				([key, value]) => !isDeepStrictEqual(this.#overrides.get(key)?.value, value),
-			),
-		)
-		const deletes = [...this.#overrides.keys()].filter((key) => !desired.has(key))
-		if (upserts.size === 0 && deletes.length === 0) {
-			return
-		}
-		const at = new Date()
-		await this.#source.save(this.#file.guild.GUILD_ID, { upserts, deletes }, actorId, at)
-		const overrides = new Map(this.#overrides)
-		for (const key of deletes) {
-			overrides.delete(key)
-		}
-		for (const [key, value] of upserts) {
-			overrides.set(key, { key, value, updatedBy: actorId, updatedAt: at })
-		}
-		this.#overrides = overrides
-		this.#logger.info(
-			{ actorId, changed: [...upserts.keys()], removed: deletes },
-			'Configuration modifiée en base',
-		)
 	}
 }

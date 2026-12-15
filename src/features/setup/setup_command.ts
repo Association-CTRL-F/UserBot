@@ -9,13 +9,12 @@ import { handleSetupRole } from './handle_setup_role.ts'
 import { handleSetupView } from './handle_setup_view.ts'
 import { MANAGER_SETTING_CHOICES } from './manager_setting_choices.ts'
 import { ROLE_SETTING_CHOICES } from './role_setting_choices.ts'
-import { setupAutocomplete } from './setup_autocomplete.ts'
 
 export const setupCommand = defineSlashCommand({
 	kind: 'slash',
 	data: new SlashCommandBuilder()
 		.setName('setup')
-		.setDescription('Configure le bot (valeurs en base, prioritaires sur config.json)')
+		.setDescription('Configure le bot (enregistré en base, prioritaire sur config.json)')
 		.addSubcommand((sub) =>
 			sub.setName('view').setDescription('Affiche la configuration actuelle'),
 		)
@@ -101,13 +100,8 @@ export const setupCommand = defineSlashCommand({
 		.addSubcommand((sub) =>
 			sub
 				.setName('reset')
-				.setDescription('Revient à la valeur de config.json pour une clé, ou toutes')
-				.addStringOption((option) =>
-					option
-						.setName('cle')
-						.setDescription('Clé enregistrée en base, ou « tout »')
-						.setAutocomplete(true)
-						.setRequired(true),
+				.setDescription(
+					'Supprime la configuration en base : config.json redevient la référence',
 				),
 		),
 	permission: PermissionFlagsBits.Administrator,
@@ -129,5 +123,4 @@ export const setupCommand = defineSlashCommand({
 				return undefined
 		}
 	},
-	autocomplete: setupAutocomplete,
 })

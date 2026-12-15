@@ -129,10 +129,10 @@ Bans et débans (`LOGS_BANS_CHANNEL_ID`), messages supprimés avec pièces joint
 | `/setup channel` | `type` (un des salons de `guild.channels`) + `salon` (textuel ou d'annonces) | Administrateur |
 | `/setup role` | `type` (un des rôles de `guild.roles`) + `role` | Administrateur |
 | `/setup manager` | `type` (une des 4 listes de salons) + `salons` (IDs séparés par des virgules, ou `off`) | Administrateur |
-| `/setup reset` | `cle` (une valeur enregistrée en base, ou `tout`) : revient à la valeur de `config.json` | Administrateur |
+| `/setup reset` | Supprime la configuration en base : `config.json` redevient la référence | Administrateur |
 | `/doctor` | Diagnostic : connexion aux 3 bases, version du schéma, Discord, scheduler, salons, rôles et listes configurés, permissions du bot, `banEmotesAtJoin.json`, modèles requis, éléments bloqués en échec (rappels, mutes, tâches planifiées, giveaways), `TIMEOUT_JOIN` | Administrateur |
 
-Le bot n'écrit jamais `config.json` (géré par l'infra) : toute modification de `/setup` est validée, puis enregistrée en base (table `guild_config_overrides`), où elle passe devant la valeur du fichier. Seules les clés différentes du fichier sont gardées ; `/setup view` les liste avec la valeur qu'elles remplacent, et le démarrage les annonce dans les logs.
+Le bot n'écrit jamais `config.json` (géré par l'infra, dépôt infra-backup). Le premier `/setup` enregistre la configuration complète en base (table `guild_config`) : tant qu'elle existe, c'est elle qui est utilisée et `config.json` est ignoré, ce que le démarrage signale par une ligne INFO « Utilisation de la configuration en base ». `/setup view` indique l'origine de la configuration et les clés qui diffèrent du fichier ; `/setup reset` supprime la configuration en base.
 
 ## Mise en place du bot
 
@@ -226,7 +226,7 @@ Avec OpenTelemetry, chaque évènement Discord (commande, bouton, message…) et
 
 #### Configuration du serveur (`config.json`)
 
-Copiez [`config/env/config.example.json`](config/env/config.example.json) en `config/env/config.json` et renseignez au minimum `guild.GUILD_ID`. Le fichier est édité à la main (redémarrage nécessaire) ; `/setup` ne le modifie pas, il enregistre ses valeurs en base, prioritaires sur le fichier (`/setup reset` pour revenir au fichier). `guild.GUILD_ID` ne se règle que dans le fichier.
+Copiez [`config/env/config.example.json`](config/env/config.example.json) en `config/env/config.json` et renseignez au minimum `guild.GUILD_ID`. Le fichier est édité à la main (redémarrage nécessaire) ; `/setup` ne le modifie pas, il enregistre une configuration complète en base qui le remplace tant qu'elle existe (`/setup reset` pour revenir au fichier). `guild.GUILD_ID` ne se règle que dans le fichier.
 
 | Clé | Rôle |
 | --- | --- |

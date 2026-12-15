@@ -118,15 +118,15 @@ CREATE TABLE `giveaway_winners` (
 -- --------------------------------------------------------
 
 --
--- Table structure for table `guild_config_overrides`
+-- Table structure for table `guild_config`
 --
--- Valeurs de configuration modifiees par /setup, prioritaires sur config.json (gere par l'infra).
+-- Configuration complete enregistree par /setup : si elle existe, elle remplace config.json
+-- (gere par l'infra).
 --
 
-CREATE TABLE `guild_config_overrides` (
+CREATE TABLE `guild_config` (
   `guild_id` varchar(20) NOT NULL,
-  `setting_key` varchar(100) NOT NULL,
-  `value_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`value_json`)),
+  `config_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`config_json`)),
   `updated_by_user_id` varchar(20) DEFAULT NULL,
   `updated_at` datetime(3) NOT NULL DEFAULT current_timestamp(3) ON UPDATE current_timestamp(3)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -283,7 +283,7 @@ CREATE TABLE `schema_migrations` (
 
 INSERT INTO `schema_migrations` (`version`, `name`) VALUES
 (6, 'refonte_typescript'),
-(7, 'guild_config_overrides');
+(7, 'guild_config');
 
 -- --------------------------------------------------------
 
@@ -401,10 +401,10 @@ ALTER TABLE `giveaway_winners`
   ADD PRIMARY KEY (`giveaway_id`,`user_id`);
 
 --
--- Indexes for table `guild_config_overrides`
+-- Indexes for table `guild_config`
 --
-ALTER TABLE `guild_config_overrides`
-  ADD PRIMARY KEY (`guild_id`,`setting_key`);
+ALTER TABLE `guild_config`
+  ADD PRIMARY KEY (`guild_id`);
 
 --
 -- Indexes for table `join_ban_prompts`

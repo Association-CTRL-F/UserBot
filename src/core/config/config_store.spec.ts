@@ -4,52 +4,43 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, test } from 'node:test'
 import { createLogger } from '../logger/logger.ts'
-import type {
-	ConfigOverride,
-	ConfigOverrideChanges,
-	ConfigOverrideSource,
-} from './config_override.ts'
 import { ConfigStore } from './config_store.ts'
 import { InvalidConfigError } from './invalid_config_error.ts'
+import type { StoredConfig, StoredConfigSource } from './stored_config.ts'
 
 const logger = createLogger({ level: 'fatal', pretty: false })
 const GUILD_ID = '123456789012345678'
 const CHANNEL_ID = '223456789012345678'
-const REPORT_KEY = 'guild.channels.REPORT_CHANNEL_ID'
+const ACTOR_ID = '323456789012345678'
 
-function createRawConfig(): string {
-	return JSON.stringify({
-		timezone: 'Europe/Paris',
-		richPresenceText: 'Fichier',
-		guild: { GUILD_ID },
-	})
+function createFileConfig(): Record<string, unknown> {
+	return { timezone: 'Europe/Paris', richPresenceText: 'Fichier', guild: { GUILD_ID } }
 }
 
-function createOverride(key: string, value: unknown): ConfigOverride {
-	return { key, value, updatedBy: '323456789012345678', updatedAt: new Date(0) }
+function createStored(config: unknown): StoredConfig {
+	return { config, updatedBy: ACTOR_ID, updatedAt: new Date(0) }
 }
 
-/** Faux stockage : garde les lignes en mémoire et note chaque enregistrement. */
-function createSource(initial: readonly ConfigOverride[] = []) {
-	const rows = new Map(initial.map((row) => [row.key, row]))
-	const saves: ConfigOverrideChanges[] = []
-	const source: ConfigOverrideSource = {
-		list: (guildId) => {
+/** Faux stockage : une configuration au plus, en mémoire, avec la liste des appels. */
+function createSource(initial: StoredConfig | null = null) {
+	const state: { stored: StoredConfig | null; calls: string[] } = { stored: initial, calls: [] }
+	const source: StoredConfigSource = {
+		find: (guildId) => {
 			assert.equal(guildId, GUILD_ID)
-			return Promise.resolve([...rows.values()])
+			return Promise.resolve(state.stored)
 		},
-		save: (_guildId, changes, actorId, at) => {
-			saves.push(changes)
-			for (const key of changes.deletes) {
-				rows.delete(key)
-			}
-			for (const [key, value] of changes.upserts) {
-				rows.set(key, { key, value, updatedBy: actorId, updatedAt: at })
-			}
+		save: (_guildId, config, actorId, at) => {
+			state.calls.push('save')
+			state.stored = { config, updatedBy: actorId, updatedAt: at }
+			return Promise.resolve()
+		},
+		remove: () => {
+			state.calls.push('remove')
+			state.stored = null
 			return Promise.resolve()
 		},
 	}
-	return { source, rows, saves }
+	return { source, state }
 }
 
 describe('ConfigStore', () => {
@@ -59,18 +50,17 @@ describe('ConfigStore', () => {
 	beforeEach(async () => {
 		directory = await mkdtemp(join(tmpdir(), 'userbot-config-'))
 		path = join(directory, 'config.json')
-		await writeFile(path, createRawConfig())
+		await writeFile(path, JSON.stringify(createFileConfig()))
 	})
 
 	afterEach(async () => {
 		await rm(directory, { recursive: true, force: true })
 	})
 
-	test('charge config.json seul quand la base est vide', async () => {
+	test('utilise config.json tant que la base est vide', async () => {
 		const store = await ConfigStore.load({ path, source: createSource().source, logger })
-		assert.equal(store.current.guild.GUILD_ID, GUILD_ID)
 		assert.equal(store.current.richPresenceText, 'Fichier')
-		assert.deepEqual(store.overrides, [])
+		assert.deepEqual(store.origin, { kind: 'file' })
 	})
 
 	test('refuse un fichier absent avec une InvalidConfigError', async () => {
@@ -78,40 +68,37 @@ describe('ConfigStore', () => {
 		await assert.rejects(ConfigStore.load({ ...options, logger }), InvalidConfigError)
 	})
 
-	test('les valeurs en base passent devant celles du fichier', async () => {
-		const { source } = createSource([
-			createOverride(REPORT_KEY, CHANNEL_ID),
-			createOverride('richPresenceText', 'Base'),
-		])
+	test('la configuration en base remplace config.json en entier', async () => {
+		const stored = { ...createFileConfig(), richPresenceText: 'Base', timezone: 'UTC' }
+		const { source } = createSource(createStored(stored))
 		const store = await ConfigStore.load({ path, source, logger })
-		assert.equal(store.current.guild.channels.REPORT_CHANNEL_ID, CHANNEL_ID)
 		assert.equal(store.current.richPresenceText, 'Base')
-		assert.deepEqual(
-			store.overrides.map((override) => [override.key, override.fileValue]),
-			[
-				['guild.channels.REPORT_CHANNEL_ID', null],
-				['richPresenceText', 'Fichier'],
-			],
-		)
+		assert.equal(store.current.timezone, 'UTC')
+		assert.deepEqual(store.origin, {
+			kind: 'database',
+			updatedBy: ACTOR_ID,
+			updatedAt: new Date(0),
+			differsFromFile: ['richPresenceText', 'timezone'],
+		})
 	})
 
-	test('ignore une clé en base inconnue de cette version', async () => {
-		const { source } = createSource([createOverride('guild.channels.ANCIEN', CHANNEL_ID)])
-		const store = await ConfigStore.load({ path, source, logger })
-		assert.deepEqual(store.overrides, [])
-	})
-
-	test('refuse de démarrer si une valeur en base est invalide, en la nommant', async () => {
-		const { source } = createSource([createOverride(REPORT_KEY, 'pas-un-id')])
+	test('refuse de démarrer si la configuration en base est invalide', async () => {
+		const { source } = createSource(createStored({ ...createFileConfig(), timezone: 'Pas/Un' }))
 		await assert.rejects(ConfigStore.load({ path, source, logger }), (error: unknown) => {
 			assert.ok(error instanceof InvalidConfigError)
-			assert.match(error.message, /guild\.channels\.REPORT_CHANNEL_ID/)
+			assert.match(error.message, /guild_config/)
 			return true
 		})
 	})
 
-	test('enregistre en base la seule différence, sans toucher au fichier', async () => {
-		const { source, saves, rows } = createSource()
+	test("refuse une configuration en base d'un autre GUILD_ID", async () => {
+		const stored = { ...createFileConfig(), guild: { GUILD_ID: '999999999999999999' } }
+		const { source } = createSource(createStored(stored))
+		await assert.rejects(ConfigStore.load({ path, source, logger }), InvalidConfigError)
+	})
+
+	test('le premier /setup crée la configuration en base, sans toucher au fichier', async () => {
+		const { source, state } = createSource()
 		const store = await ConfigStore.load({ path, source, logger })
 		const before = await readFile(path, 'utf8')
 		const updated = await store.update(
@@ -122,43 +109,37 @@ describe('ConfigStore', () => {
 					channels: { ...current.guild.channels, REPORT_CHANNEL_ID: CHANNEL_ID },
 				},
 			}),
-			'423456789012345678',
+			ACTOR_ID,
 		)
 
 		assert.equal(updated.guild.channels.REPORT_CHANNEL_ID, CHANNEL_ID)
-		assert.deepEqual([...(saves[0]?.upserts ?? [])], [[REPORT_KEY, CHANNEL_ID]])
-		assert.equal(rows.get(REPORT_KEY)?.updatedBy, '423456789012345678')
+		assert.deepEqual(state.stored?.config, updated)
+		assert.equal(state.stored.updatedBy, ACTOR_ID)
+		assert.equal(store.origin.kind, 'database')
 		assert.equal(await readFile(path, 'utf8'), before)
 	})
 
-	test('revenir à la valeur du fichier supprime la valeur en base', async () => {
-		const { source, rows } = createSource([createOverride('richPresenceText', 'Base')])
+	test("une modification sans effet n'écrit rien en base", async () => {
+		const { source, state } = createSource()
 		const store = await ConfigStore.load({ path, source, logger })
-		await store.update((current) => ({ ...current, richPresenceText: 'Fichier' }), null)
-		assert.equal(rows.size, 0)
-		assert.deepEqual(store.overrides, [])
-	})
-
-	test("une valeur inchangée n'écrit rien en base", async () => {
-		const { source, saves } = createSource([createOverride('richPresenceText', 'Base')])
-		const store = await ConfigStore.load({ path, source, logger })
-		await store.update((current) => ({ ...current, richPresenceText: 'Base' }), null)
-		assert.equal(saves.length, 0)
+		await store.update((current) => ({ ...current, richPresenceText: 'Fichier' }), ACTOR_ID)
+		assert.deepEqual(state.calls, [])
+		assert.equal(store.origin.kind, 'file')
 	})
 
 	test('une mise à jour invalide laisse la mémoire et la base inchangées', async () => {
-		const { source, saves } = createSource()
+		const { source, state } = createSource()
 		const store = await ConfigStore.load({ path, source, logger })
 		await assert.rejects(
 			store.update((current) => ({ ...current, timezone: 'Pas/UnFuseau' }), null),
 			InvalidConfigError,
 		)
 		assert.equal(store.current.timezone, 'Europe/Paris')
-		assert.equal(saves.length, 0)
+		assert.deepEqual(state.calls, [])
 	})
 
 	test('refuse de modifier GUILD_ID, qui reste dans le fichier', async () => {
-		const { source, saves } = createSource()
+		const { source, state } = createSource()
 		const store = await ConfigStore.load({ path, source, logger })
 		await assert.rejects(
 			store.update(
@@ -170,18 +151,16 @@ describe('ConfigStore', () => {
 			),
 		)
 		assert.equal(store.current.guild.GUILD_ID, GUILD_ID)
-		assert.equal(saves.length, 0)
+		assert.deepEqual(state.calls, [])
 	})
 
-	test('reset remet la valeur du fichier et supprime la ligne en base', async () => {
-		const { source, rows } = createSource([
-			createOverride(REPORT_KEY, CHANNEL_ID),
-			createOverride('richPresenceText', 'Base'),
-		])
+	test('reset supprime la configuration en base et revient à config.json', async () => {
+		const stored = { ...createFileConfig(), richPresenceText: 'Base' }
+		const { source, state } = createSource(createStored(stored))
 		const store = await ConfigStore.load({ path, source, logger })
-		const after = await store.reset(['richPresenceText'], null)
+		const after = await store.reset(ACTOR_ID)
 		assert.equal(after.richPresenceText, 'Fichier')
-		assert.equal(after.guild.channels.REPORT_CHANNEL_ID, CHANNEL_ID)
-		assert.deepEqual([...rows.keys()], [REPORT_KEY])
+		assert.equal(state.stored, null)
+		assert.deepEqual(store.origin, { kind: 'file' })
 	})
 })
