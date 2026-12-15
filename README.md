@@ -24,7 +24,7 @@ Le bot est écrit en TypeScript, exécuté directement par Node.js (pas d'étape
 
 ## Fonctionnalités
 
-Les permissions indiquées sont celles exigées par le bot (elles sont aussi appliquées comme permissions par défaut des commandes sur Discord, et réutilisables via les réglages d'intégration du serveur). « Tous » = aucune permission requise. Toute commande ou composant protégé par une permission est enregistré dans le journal d'audit du bot (table `audit_events`).
+Les permissions indiquées sont les permissions par défaut des commandes sur Discord : Discord n'affiche la commande qu'aux membres qui les ont, sauf si les réglages d'intégration du serveur (Paramètres du serveur > Intégrations > UserBot) l'ouvrent à d'autres rôles. Le bot s'en remet à Discord pour les commandes, les modales et les messages éphémères ; il ne revérifie lui-même que les boutons et menus des messages publics. « Tous » = aucune permission requise. Toute commande ou composant protégé par une permission est enregistré dans le journal d'audit du bot (table `audit_events`).
 
 ### Modération
 

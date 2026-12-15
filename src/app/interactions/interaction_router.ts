@@ -3,6 +3,7 @@ import type { Interaction } from 'discord.js'
 import { UserError } from '../../core/errors/user_error.ts'
 import type { AppContext } from '../app_context.ts'
 import { auditInteraction } from './audit_interaction.ts'
+import { isGatedByDiscord } from './is_gated_by_discord.ts'
 import { replyEphemeral } from './reply_ephemeral.ts'
 import { resolveInteractionTarget } from './resolve_interaction_target.ts'
 
@@ -55,7 +56,11 @@ export async function routeInteraction(
 		}
 	}
 
-	if (target.permission !== null && !interaction.memberPermissions.has(target.permission)) {
+	if (
+		target.permission !== null &&
+		!isGatedByDiscord(interaction) &&
+		!interaction.memberPermissions.has(target.permission)
+	) {
 		await safeReply(interaction, "Tu n'as pas la permission d'utiliser cette action.", context)
 		await audit('denied')
 		return
