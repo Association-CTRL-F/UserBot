@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { SpanStatusCode, trace } from '@opentelemetry/api'
 import type { Interaction } from 'discord.js'
 import { UserError } from '../../core/errors/user_error.ts'
 import type { AppContext } from '../app_context.ts'
@@ -48,9 +49,19 @@ export async function routeInteraction(
 	}
 
 	const correlationId = randomUUID().slice(0, 8)
+	// Trace ouverte par l'évènement interactionCreate : nommée d'après la commande ou le composant,
+	// avec la référence montrée à l'utilisateur en cas d'erreur.
+	const span = trace.getActiveSpan()
+	span?.updateName(`${target.targetType} ${target.targetId}`)
+	span?.setAttributes({
+		'userbot.interaction.target_type': target.targetType,
+		'userbot.interaction.target_id': target.targetId,
+		'userbot.correlation_id': correlationId,
+	})
 	// L'autocomplétion n'est pas auditée : elle se déclenche à chaque frappe.
 	const privileged = target.permission !== null && !interaction.isAutocomplete()
 	const audit = async (outcome: 'executed' | 'failed' | 'denied'): Promise<void> => {
+		span?.setAttribute('userbot.interaction.outcome', outcome)
 		if (privileged) {
 			await auditInteraction({ interaction, target, outcome, correlationId, context })
 		}
@@ -73,6 +84,8 @@ export async function routeInteraction(
 		if (error instanceof UserError) {
 			await safeReply(interaction, error.message, context)
 		} else {
+			span?.recordException(error instanceof Error ? error : String(error))
+			span?.setStatus({ code: SpanStatusCode.ERROR })
 			context.logger.error(
 				{ error, correlationId, handler: target.targetId, targetType: target.targetType },
 				"Échec du traitement d'une interaction",

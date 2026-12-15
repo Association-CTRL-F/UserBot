@@ -1,4 +1,5 @@
 import type { Logger } from '../logger/logger.ts'
+import { withSpan } from '../telemetry/with_span.ts'
 
 export type ScheduledJob<TContext> = {
 	readonly name: string
@@ -57,7 +58,7 @@ export class DurableScheduler<TContext> {
 			return Promise.resolve()
 		}
 		const { context } = this.#started
-		const current = this.#runJobs(context).finally(() => {
+		const current = withSpan('scheduler.tick', {}, () => this.#runJobs(context)).finally(() => {
 			this.#current = null
 		})
 		this.#current = current
@@ -73,7 +74,9 @@ export class DurableScheduler<TContext> {
 			}
 			this.#lastRunAt.set(job.name, now)
 			try {
-				await job.run(context)
+				await withSpan(`job ${job.name}`, { attributes: { 'userbot.job': job.name } }, () =>
+					job.run(context),
+				)
 			} catch (error) {
 				this.#options.logger.error({ error, job: job.name }, 'Échec de la tâche planifiée')
 			}

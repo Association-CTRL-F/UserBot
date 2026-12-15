@@ -216,6 +216,11 @@ Copiez [`config/env/bot.example.env`](config/env/bot.example.env) en `config/env
 | `TASK_HISTORY_RETENTION_DAYS` | `90` | Conservation des tâches terminées et signalements traités |
 | `DISCORD_APPLICATION_ID` | | ID de l'application, lu uniquement par `npm run commands:deploy` |
 | `DISCORD_DEV_GUILD_ID` | | Serveur de test : le bot (et `npm run commands:deploy`) y publie les commandes au lieu de les rendre globales |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | | Adresse OTLP (par exemple `http://maple:4318`) : active l'envoi des traces, logs et métriques OpenTelemetry. Vide : rien n'est envoyé |
+| `OTEL_EXPORTER_OTLP_HEADERS` | | En-têtes OTLP, par exemple `Authorization=Bearer <clé>` |
+| `OTEL_SERVICE_NAME` | `userbot` | Nom du service dans les traces. Les autres variables `OTEL_*` standard (protocole, échantillonnage) sont lues par le SDK |
+
+Avec OpenTelemetry, chaque évènement Discord (commande, bouton, message…) et chaque passage du scheduler donne une trace, avec ses requêtes SQL (mysql2), ses appels à l'API Discord (jetons d'interaction masqués) et les logs émis pendant le traitement. Une trace d'interaction porte la référence `userbot.correlation_id` affichée à l'utilisateur en cas d'erreur. Le bot doit être lancé avec `--import ./src/instrument.ts` (c'est le cas de `npm start` et de l'image Docker).
 
 > Pour récupérer les identifiants Discord, il faut [activer le mode développeur](https://support.discord.com/hc/fr/articles/206346498-O%C3%B9-trouver-l-ID-de-mon-compte-utilisateur-serveur-message).
 

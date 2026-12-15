@@ -1,4 +1,5 @@
 import { inspect } from 'node:util'
+import { emitLogRecord } from '../telemetry/emit_log_record.ts'
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error' | 'fatal'
 
@@ -46,7 +47,9 @@ export function createLogger(options: Readonly<LoggerOptions>): Logger {
 		if (LEVEL_WEIGHTS[level] < threshold) {
 			return
 		}
-		const record = { time: new Date().toISOString(), level, message, ...normalize(context) }
+		const normalized = normalize(context)
+		const record = { time: new Date().toISOString(), level, message, ...normalized }
+		emitLogRecord(level, message, normalized)
 		const output = options.pretty
 			? `${record.time} ${level.toUpperCase()} ${message} ${inspect(record, { colors: true, depth: 5 })}`
 			: JSON.stringify(record)

@@ -23,6 +23,7 @@ import { scheduledTasksJob } from './features/scheduled_tasks/scheduled_tasks_jo
 import { spamRetentionJob } from './features/spam/spam_retention_job.ts'
 import { startHealthServer } from './core/health/health_server.ts'
 import { createLogger } from './core/logger/logger.ts'
+import { shutdownTelemetry } from './core/telemetry/shutdown_telemetry.ts'
 import { DurableScheduler } from './core/scheduler/durable_scheduler.ts'
 
 /** Résumé lisible d'une erreur de démarrage, sans pile d'appels. */
@@ -109,6 +110,7 @@ async function main(): Promise<void> {
 		healthServer?.closeAllConnections()
 		await client?.destroy()
 		await databases?.destroyAll()
+		await shutdownTelemetry()
 	}
 }
 

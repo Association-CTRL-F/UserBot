@@ -11,7 +11,7 @@ UserBot is a single-guild Discord bot (discord.js v14, Node ≥ 24) for the "Ent
 ## Commands
 
 ```bash
-npm start                  # node --env-file-if-exists=config/env/bot.env src/main.ts
+npm start                  # node --env-file-if-exists=config/env/bot.env --import ./src/instrument.ts src/main.ts
 npm run commands:deploy    # push slash commands to Discord (guild-scoped if DISCORD_DEV_GUILD_ID, else global)
 npm test                   # typecheck + lint + unit tests + prettier check (CI's quality job)
 npm run typecheck | lint | test:unit | format | format:check | audit
@@ -50,6 +50,9 @@ Both sources are validated with Zod at startup; the bot refuses to boot if inval
 `messageCreate` runs the ordered `messageSteps` ([features/messages/message_steps.ts](src/features/messages/message_steps.ts)): spam → username → joinRole → notext → autoThread → customCommand → alerts → mentionGreeting → quotes. A step returns `'continue'` or `'stop'` (message consumed: deleted, command run); a throwing step is logged and the next one still runs. `messageReactionAdd` iterates `reactionHandlers` (`matches` + `run`): report 🚨, join-ban, auto-thread 💬. Bot messages, other guilds and webhooks are ignored upstream.
 
 Delete messages on behalf of the bot with `deleteMessageAsBot(message, context.caches)`: it records the id in `caches.botDeletedMessageIds` so the deletion log does not attribute it to a moderator.
+
+### Telemetry
+OpenTelemetry is opt-in: `src/instrument.ts` (loaded with `--import`, before anything imports mysql2) starts the NodeSDK only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; the SDK reads every other `OTEL_*` variable itself. ESM needs `import-in-the-middle`'s sync hooks (`register({ include: ['mysql2'] })`). Instrumented: mysql2 (DB spans), undici (Discord REST, interaction/webhook tokens masked by `redact_discord_url.ts`). Manual spans: one per Discord event handler (`define_event.ts`, kind CONSUMER, renamed `command <name>` etc. by the router, with `userbot.correlation_id`), one per scheduler tick with a child per job. The logger also emits every line as an OTel log record (trace-correlated). Wrap new entry points with `withSpan` (`core/telemetry/with_span.ts`); `shutdownTelemetry` flushes on exit. Prod: Maple at `http://maple:4318` (HTTP/protobuf), token in the server-side env only.
 
 ### Scheduler
 `DurableScheduler` runs `ScheduledJob`s (`name`, `everyMs`, `run(context)`) every `SCHEDULER_INTERVAL_MS`, never overlapping. Jobs are listed in `main.ts`. Reminders, mutes, giveaways, join-ban prompts and the retention purges are DB-driven claim → process → mark/fail jobs with attempt counts and backoff. Generic deferred work uses `scheduled_tasks` (slowmode end, join-role removal): typed handlers via `defineScheduledTaskHandler` (Zod payload), registered in `features/scheduled_tasks/scheduled_task_handlers.ts`; `ScheduledTaskRepository.scheduleIfAbsent` for catch-up. Never use `setTimeout` for business deadlines.

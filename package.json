@@ -5,7 +5,7 @@
 	"type": "module",
 	"main": "src/main.ts",
 	"scripts": {
-		"start": "node --env-file-if-exists=config/env/bot.env src/main.ts",
+		"start": "node --env-file-if-exists=config/env/bot.env --import ./src/instrument.ts src/main.ts",
 		"commands:deploy": "node --env-file-if-exists=config/env/bot.env scripts/deploy_commands.ts",
 		"typecheck": "tsc",
 		"lint": "eslint .",
@@ -19,7 +19,12 @@
 		"docker:build": "docker compose -f ./docker/docker-compose-build.yml up -d --build"
 	},
 	"dependencies": {
+		"@opentelemetry/api": "^1.10.0",
+		"@opentelemetry/instrumentation-mysql2": "^0.72.1",
+		"@opentelemetry/instrumentation-undici": "^0.36.1",
+		"@opentelemetry/sdk-node": "^0.302.0",
 		"discord.js": "^14.27.0",
+		"import-in-the-middle": "^3.7.2",
 		"kysely": "^0.29.9",
 		"mathjs": "^15.2.0",
 		"mysql2": "^3.24.6",

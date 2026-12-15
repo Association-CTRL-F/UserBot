@@ -1,4 +1,5 @@
 import type { Server } from 'node:http'
+import { shutdownTelemetry } from '../core/telemetry/shutdown_telemetry.ts'
 import type { AppContext } from './app_context.ts'
 
 type ShutdownOptions = {
@@ -41,5 +42,6 @@ export async function shutdown(options: Readonly<ShutdownOptions>): Promise<void
 
 	await context.client.destroy()
 	context.logger.info({ signal }, 'Arrêt progressif terminé')
+	await shutdownTelemetry()
 	process.exitCode = exitCode
 }
