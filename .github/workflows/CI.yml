@@ -102,8 +102,9 @@ jobs:
       - name: Vérifier la version du schéma
         run: |
           version=$(mariadb -h 127.0.0.1 -u root -N -B ub_test -e "SELECT MAX(version) FROM schema_migrations")
-          echo "Version du schéma : $version"
-          test "$version" = "6"
+          expected=$(grep -oE '[0-9]+' src/core/database/min_schema_version.ts)
+          echo "Version du schéma : $version (attendue : $expected, MIN_SCHEMA_VERSION)"
+          test "$version" = "$expected"
 
       - name: Importer la base moderation de test
         run: mariadb -h 127.0.0.1 -u root moderation_test < config/BDD/test/moderation_test.sql
