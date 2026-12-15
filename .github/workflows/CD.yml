@@ -89,13 +89,13 @@ jobs:
             # Attendre que le healthcheck de l'image (/health/ready) passe au vert.
             i=0
             until [ "$i" -ge 24 ]; do
-              STATUS="$(docker inspect UserBot --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' 2>/dev/null || true)"
+              STATUS="$(docker inspect userbot --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' 2>/dev/null || true)"
               [ "$STATUS" = "healthy" ] && exit 0
-              [ "$STATUS" = "none" ] && { echo "Aucun healthcheck sur le container UserBot"; exit 0; }
+              [ "$STATUS" = "none" ] && { echo "Aucun healthcheck sur le container userbot"; exit 0; }
               [ "$STATUS" = "unhealthy" ] && break
               i=$((i + 1))
               sleep 5
             done
 
-            docker logs --tail 200 UserBot || true
+            docker logs --tail 200 userbot || true
             exit 1
