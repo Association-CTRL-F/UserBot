@@ -5,7 +5,6 @@ import { runAffiliate } from './run_affiliate.ts'
 export const affiliateMultiModal = defineModal({
 	kind: 'modal',
 	prefix: AFFILIATE_MULTI_MODAL_ID,
-	aliases: [],
 	permission: null,
 	execute: async (interaction, _args, context) => {
 		const longUrls = interaction.fields

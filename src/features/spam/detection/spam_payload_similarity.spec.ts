@@ -13,7 +13,7 @@ type PayloadCase = {
 	readonly score: number
 }
 
-// Attendus enregistrés depuis l'ancienne implémentation JavaScript (dossier legacy/, supprimé après la bascule, voir l'historique git).
+// Tests de caractérisation : attendus figés, toute évolution de la détection doit être voulue.
 // `visual` est une graine d'empreinte visuelle, `flips` le nombre de bits inversés (distance de Hamming).
 const cases: readonly PayloadCase[] = [
 	{
@@ -712,7 +712,7 @@ const cases: readonly PayloadCase[] = [
 	},
 ]
 
-describe('spamPayloadSimilarity (caractérisation du comportement historique)', () => {
+describe('spamPayloadSimilarity (caractérisation)', () => {
 	for (const testCase of cases) {
 		test(testCase.name, () => {
 			const result = spamPayloadSimilarity(

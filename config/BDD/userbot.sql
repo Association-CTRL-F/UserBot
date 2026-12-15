@@ -277,13 +277,12 @@ CREATE TABLE `schema_migrations` (
 --
 -- Dumping data for table `schema_migrations`
 --
--- Le bot refuse de démarrer si MAX(version) < 7 (MIN_SCHEMA_VERSION) : ce dump correspond au schéma
--- produit par config/BDD/migrate.sql (v7).
+-- Schéma initial v7 (MIN_SCHEMA_VERSION) : le bot refuse de démarrer si MAX(version) est inférieur.
+-- Les versions suivantes sont appliquées par config/BDD/migrate.sql.
 --
 
 INSERT INTO `schema_migrations` (`version`, `name`) VALUES
-(6, 'refonte_typescript'),
-(7, 'guild_config');
+(7, 'schema_initial');
 
 -- --------------------------------------------------------
 

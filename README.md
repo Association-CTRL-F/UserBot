@@ -19,7 +19,6 @@ Le bot est écrit en TypeScript, exécuté directement par Node.js (pas d'étape
   - [Avec Node.js](#avec-nodejs)
   - [Avec Docker](#avec-docker)
 - [Développement](#développement)
-- [Changements par rapport à l'ancien bot](#changements-par-rapport-à-lancien-bot)
 - [Ressources](#ressources)
 
 ## Fonctionnalités
@@ -31,7 +30,7 @@ Les permissions indiquées sont les permissions par défaut des commandes sur Di
 | Commande | Description | Permission |
 | --- | --- | --- |
 | `/ban` | Bannit un membre (raison, preuve, nombre de jours de messages à supprimer) | Bannir des membres |
-| `/unban` | Lève le bannissement d'un utilisateur | Bannir des membres |
+| `/unban` | Lève le bannissement d'un utilisateur et supprime ses lignes `bans_logs`, comme le site de modération quand il accepte une demande de déban | Bannir des membres |
 | menu utilisateur `ban_scam` | Bannit un compte piraté, avec le message privé du modèle `ban_scam` | Bannir des membres |
 | `/warns view`, `create`, `edit`, `del`, `clear` | Gère les avertissements d'un membre (consultation, création avec message privé facultatif, modification, suppression) | Exclure temporairement des membres |
 | menu message `warn_command` | Avertit l'auteur d'un message | Exclure temporairement des membres |
@@ -45,13 +44,15 @@ Les permissions indiquées sont les permissions par défaut des commandes sur Di
 | `/staff roles` | Le staff choisit ses rôles staff depuis un menu | Gérer les rôles |
 | menu utilisateur `give_member_role` | Donne le rôle membre à un utilisateur (logué dans les logs de rôles) | Gérer les rôles |
 
+Tout bannissement (commande, bouton anti-spam, réaction) lève d'abord le timeout du membre, que Discord conserverait sinon après un déban, et refuse un membre de rang égal ou supérieur.
+
 ### Signalements et anti-spam
 
 | Fonction | Description | Permission |
 | --- | --- | --- |
 | menu message `signaler` | Signale un message aux modérateurs (salon `REPORT_CHANNEL_ID`) | Tous |
 | réaction 🚨 | Même signalement en réagissant au message. Un seul rapport par message, mis à jour à chaque signaleur ; le message est supprimé au 4e signaleur | Tous |
-| Anti-spam cross-salons | Détecte un même contenu (texte ou images, via un hash perceptuel) posté dans plusieurs salons, applique une sanction temporaire et envoie un rapport avec les boutons `spam-action:*` (bannir, lever la sanction…) | Boutons : une seule de ces permissions suffit pour toute décision : Administrateur, Bannir, Exclure temporairement, Gérer les messages |
+| Anti-spam cross-salons | Détecte un même contenu (texte ou images, via un hash perceptuel) posté dans plusieurs salons, applique une sanction temporaire et envoie un rapport avec les boutons `spam-action:*` (bannir, lever la sanction…). Les messages modifiés sont aussi inspectés ; le rapport montre toutes les images différentes et les motifs de détection | Boutons : une seule de ces permissions suffit pour toute décision : Administrateur, Bannir, Exclure temporairement, Gérer les messages |
 
 ### Messages automatiques, citations, alertes
 
@@ -105,7 +106,7 @@ Un membre qui rejoint un salon de `VOICE_MANAGER_CHANNELS_IDS` obtient son propr
 
 ### Logs
 
-Bans et débans (`LOGS_BANS_CHANNEL_ID`), messages supprimés avec pièces jointes et auteur de la suppression (`LOGS_MESSAGES_CHANNEL_ID`, hors salons `NOLOGS_MANAGER_CHANNELS_IDS`), changements de rôles faits par le bot (`LOGS_ROLES_CHANNEL_ID`).
+Bans et débans (`LOGS_BANS_CHANNEL_ID`), messages supprimés avec pièces jointes et auteur de la suppression (`LOGS_MESSAGES_CHANNEL_ID`, hors salons `NOLOGS_MANAGER_CHANNELS_IDS`), changements de rôles faits par le bot (`LOGS_ROLES_CHANNEL_ID`). Les messages supprimés par le bot lui-même (`/clean`, anti-spam, `hors_sujet`…) ne sont pas attribués à un modérateur.
 
 ### Jeux et outils
 
@@ -165,25 +166,12 @@ Le bot utilise **trois bases MariaDB/MySQL distinctes** sur le même serveur (Ma
 Les bases de modération et d'URLs courtes sont partagées avec d'autres services et **ne sont pas gérées par ce dépôt**. Seule la base UserBot l'est, en version **7** :
 
 - **Nouvelle installation** : importez [`config/BDD/userbot.sql`](config/BDD/userbot.sql) dans une base vide.
-- **Mise à jour d'une base existante** (n'importe quelle version antérieure, y compris les anciennes tables v1) : exécutez la migration idempotente [`config/BDD/migrate.sql`](config/BDD/migrate.sql) (rejouable sans risque) :
+- **Mise à jour d'une base existante** : exécutez [`config/BDD/migrate.sql`](config/BDD/migrate.sql), qui applique les versions manquantes et peut être rejoué sans risque. Il refuse une base qui n'a pas été installée avec `userbot.sql`. Faites une sauvegarde avant :
   ```bash
-  mariadb -u USER -p BASE_USERBOT \
-    --init-command="SET @USERBOT_GUILD_ID='ID_DU_SERVEUR'" \
-    < config/BDD/migrate.sql
+  mariadb -u USER -p BASE_USERBOT < config/BDD/migrate.sql
   ```
 
-> ⚠️ **`migrate.sql` supprime définitivement les tables `cf_profiles` et `guild_settings` ainsi que la colonne `custom_commands.aliases`** (les alias deviennent des lignes de `custom_command_triggers`). L'ancien bot (version JavaScript) cesse alors de fonctionner. N'exécutez donc la migration qu'au moment où vous passez au nouveau bot, et **faites une sauvegarde complète avant**.
-
-> 🛑 **La migration s'arrête si deux commandes personnalisées se disputent un même déclencheur** (le nom de l'une est l'alias d'une autre, ou deux commandes ont le même alias). Avant, le bot répondait alors au hasard avec l'une ou l'autre. Désormais rien n'est tranché à votre place : la migration affiche la liste des conflits (`declencheur_en_conflit`, `commandes_concernees`) et n'écrit aucun déclencheur. Retirez l'alias en trop de la commande concernée, puis relancez. Exemple pour retirer l'alias `chaise` de la commande d'identifiant 71 :
-> ```sql
-> UPDATE custom_commands
-> SET aliases = NULLIF(TRIM(BOTH ',' FROM REPLACE(CONCAT(',', REPLACE(aliases, ' ', ''), ','), ',chaise,', ',')), '')
-> WHERE id = 71;
-> ```
-> Une fois migré, la base elle-même interdit qu'un même nom ou alias appartienne à deux commandes, et `/commands-admin` refuse un tel conflit en nommant le déclencheur concerné.
->
-
-> Le bot refuse de démarrer si la version du schéma de la base UserBot (table `schema_migrations`) est inférieure à 7. Les anciens scripts sont conservés dans [`config/BDD/legacy`](config/BDD/legacy) pour l'historique uniquement.
+> Le bot refuse de démarrer si la version du schéma de la base UserBot (table `schema_migrations`) est inférieure à 7.
 
 ### Configuration
 
@@ -316,7 +304,7 @@ Les tests qui touchent la base sont ignorés tant que les variables suivantes so
 - `USERBOT_TEST_DATABASE_URL` : base vide où importer `config/BDD/userbot.sql`, par exemple `mysql://root@127.0.0.1:3406/userbot_test` ;
 - `USERBOT_TEST_MODERATION_DATABASE_URL` : base contenant le jeu de test de modération `config/BDD/test/moderation_test.sql`.
 
-La CI les exécute dans le job `database` (MariaDB 10.4, import de `userbot.sql`, `migrate.sql` rejoué deux fois).
+La CI les exécute dans le job `database` (MariaDB 10.4 et `latest`, import de `userbot.sql`, `migrate.sql` rejoué deux fois puis refusé sur une base vide).
 
 ### Architecture
 
@@ -352,26 +340,6 @@ L'état d'un composant s'encode dans son `customId` : `prefix:arg1:arg2` (100 ca
 - **Tâche périodique** : un `ScheduledJob` (`name`, `everyMs`, `run`) ajouté à la liste `jobs` du `DurableScheduler` dans `src/main.ts`.
 - **Tâche différée durable** (survit aux redémarrages, un nouvel essai avec délai croissant en cas d'échec) : ajoutez son type à `ScheduledTaskType`, écrivez un handler avec `defineScheduledTaskHandler` (payload validé par Zod), enregistrez-le dans `src/features/scheduled_tasks/scheduled_task_handlers.ts` et planifiez-la via `ScheduledTaskRepository`. N'utilisez pas `setTimeout` pour une échéance métier.
 
-## Changements par rapport à l'ancien bot
-
-À connaître pour les modérateurs :
-
-- **Options plus précises** : `membre` est un sélecteur d'utilisateur, `id` un nombre, aux endroits où il fallait coller un ID. Les commandes doivent être redéployées.
-- **`/cf` n'est plus truqué** et `/bans` (import d'anciens bans) disparaît.
-- **Alertes** : un seul message privé par personne et par message, et le délai de chaque alerte est respecté ; un message qui n'est pas une commande ne bloque plus les alertes.
-- **Citations** : le bot vérifie que l'auteur peut voir le salon cité (fils privés compris) ; pas de citation d'un salon NSFW vers un salon non NSFW.
-- **Signalements unifiés** : menu et réaction 🚨 produisent le même rapport (un par message), mis à jour à chaque signaleur, supprimé au 4e ; le menu refuse l'auto-signalement.
-- **Slowmode, rôle d'arrivée, ban par réaction durables** : leurs échéances sont en base et survivent aux redémarrages. Le ban par réaction contrôle la hiérarchie, et le DM n'est plus envoyé si le ban échoue.
-- **Mutes** : l'historique est conservé, l'expiration est réessayée en cas d'échec, `/unmute` contrôle la hiérarchie et fonctionne même si le membre est parti. Le fil de médiation contient le membre et le modérateur.
-- **Bans** : un modèle `ban` manquant n'empêche plus le ban ; la preuve est ré-envoyée dans le log ; un membre déjà banni est refusé. `/unban` supprime toujours les lignes `bans_logs` du membre, comme le fait le site de modération quand il accepte une demande de déban (le site lit l'état de ban sur Discord, `bans_logs` ne lui sert qu'à l'historique et à la date du dernier ban).
-- **Anti-spam** : l'historique dure 10 minutes, un rapport n'est traité qu'une fois, le score et les raisons de détection sont enregistrés. Les messages **modifiés** sont aussi inspectés (un spammeur ne peut plus poster un texte anodin puis le modifier). Le rapport montre toutes les images différentes (réduites, galerie de 4 puis fil sous le rapport) et des motifs lisibles.
-- **Timeout et ban** : tout ban (commande, bouton anti-spam, réaction) lève d'abord le timeout du membre, que Discord conserverait sinon après un déban.
-- **Messages supprimés par le bot** (`/clean`, anti-spam, `hors_sujet`…) ne sont plus attribués à un modérateur dans les logs.
-- **Commandes personnalisées** : alias gérés en base sans collision possible, contenu limité à 4000 caractères, 4 s de délai par commande et par membre.
-- **Textes éditables** : le message de `ban_scam` vient des modèles (`/form`).
-- **Pseudos** : un pseudo non conforme est corrigé une seule fois (au plus une fois par heure et par membre).
-- **Retraits** : `/bvn`, `/faq` et `/rules` sont supprimés ; `pagination.djs` et la table `guild_settings` n'existent plus ; le fuseau horaire vient uniquement de `config.json`.
-
 ## Ressources
 
 <details id='download'>
@@ -387,7 +355,7 @@ Vous pouvez télécharger le code de l'application sur votre machine
 <details id='ci'>
 <summary><b>Intégration et déploiement continus</b></summary>
 
-- **CI** (push et pull request) : `quality` (typecheck, lint, tests unitaires, Prettier, `npm audit`), `container` (construction de l'image sans publication), `codeql`, et `database` (tous les tests contre un service MariaDB 10.4 : import de `userbot.sql`, `migrate.sql` rejoué deux fois, jeu de test de modération `config/BDD/test/moderation_test.sql`).
+- **CI** (push et pull request) : `quality` (typecheck, lint, tests unitaires, Prettier, `npm audit`), `container` (construction de l'image sans publication), `codeql`, et `database` (tous les tests contre MariaDB 10.4 et `latest` : import de `userbot.sql`, `migrate.sql` rejoué deux fois puis refusé sur une base vide, jeu de test de modération `config/BDD/test/moderation_test.sql`).
 - **CD** (push d'un tag `vX.Y.Z`) : construit et publie l'image sur `registry.ctrl-f.info`, crée la release GitHub, puis déploie par SSH et attend que le healthcheck passe au vert.
 
 </details>

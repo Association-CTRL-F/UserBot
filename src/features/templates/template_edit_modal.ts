@@ -8,7 +8,6 @@ import { TemplateRepository } from './template_repository.ts'
 export const templateEditModal = defineModal({
 	kind: 'modal',
 	prefix: 'template-edit',
-	aliases: [],
 	permission: PermissionFlagsBits.ManageGuild,
 	execute: async (interaction, args, context) => {
 		const [key = ''] = args

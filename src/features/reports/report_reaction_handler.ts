@@ -6,7 +6,7 @@ const REPORT_EMOJI = '🚨'
 /**
  * Un clic sur 🚨 signale le message (même service que le menu « signaler »). La réaction de
  * l'utilisateur est toujours retirée pour ne pas révéler les signalements. Signaler son propre
- * message est toléré, comme avant.
+ * message est toléré.
  */
 export const reportReactionHandler: ReactionHandler = {
 	name: 'report',

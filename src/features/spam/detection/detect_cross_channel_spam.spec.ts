@@ -25,7 +25,7 @@ type HistoryCase = {
 	readonly steps: readonly StepExpectation[]
 }
 
-// Attendus enregistrés depuis la boucle de handleCrossChannelSpam de l'ancienne implémentation.
+// Tests de caractérisation : attendus figés, toute évolution de la détection doit être voulue.
 const cases: readonly HistoryCase[] = [
 	{
 		name: '3 messages identiques dans 3 salons',
@@ -1135,7 +1135,7 @@ const cases: readonly HistoryCase[] = [
 
 const BASE_TIMESTAMP = 1_000_000
 
-describe('detectCrossChannelSpam (caractérisation du comportement historique)', () => {
+describe('detectCrossChannelSpam (caractérisation)', () => {
 	for (const testCase of cases) {
 		test(testCase.name, () => {
 			let history: readonly SpamHistoryEntry[] = []

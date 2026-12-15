@@ -8,8 +8,6 @@ import type { AppContext } from '../app_context.ts'
 type ComponentBase = {
 	/** Partie du customId avant le premier `:`. */
 	readonly prefix: string
-	/** customIds historiques (sans `:`) à router vers ce handler. */
-	readonly aliases: readonly string[]
 	readonly permission: bigint | null
 }
 

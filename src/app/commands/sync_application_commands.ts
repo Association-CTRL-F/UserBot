@@ -4,8 +4,7 @@ import type { AppContext } from '../app_context.ts'
 import { needsCommandSync } from './needs_command_sync.ts'
 
 /**
- * Publie les commandes slash au démarrage, comme le faisait l'ancien bot, mais seulement si
- * elles diffèrent de celles enregistrées chez Discord. Globales en production, propres au
+ * Publie les commandes slash au démarrage, seulement si elles diffèrent de celles enregistrées chez Discord. Globales en production, propres au
  * serveur de développement si `DISCORD_DEV_GUILD_ID` est défini. L'écrasement est complet :
  * une commande retirée du bot disparaît de Discord.
  */

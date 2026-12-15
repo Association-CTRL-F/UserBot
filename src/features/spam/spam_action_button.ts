@@ -24,7 +24,6 @@ const DECISION_BY_ACTION = {
 export const spamActionButton = defineButton({
 	kind: 'button',
 	prefix: SPAM_ACTION_PREFIX,
-	aliases: [],
 	permission: null,
 	execute: async (interaction, args, context) => {
 		const [actionArgument, reportId] = args

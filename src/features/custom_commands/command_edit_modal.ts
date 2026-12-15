@@ -10,7 +10,6 @@ import { readCustomCommandForm } from './read_custom_command_form.ts'
 export const commandEditModal = defineModal({
 	kind: 'modal',
 	prefix: 'command-edit',
-	aliases: [],
 	permission: PermissionFlagsBits.ManageGuild,
 	execute: async (interaction, args, context) => {
 		const [id] = args

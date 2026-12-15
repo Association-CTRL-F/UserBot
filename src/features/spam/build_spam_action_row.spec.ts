@@ -3,7 +3,7 @@ import { describe, test } from 'node:test'
 import { buildSpamActionRow } from './build_spam_action_row.ts'
 
 describe('buildSpamActionRow', () => {
-	test('conserve les customIds historiques spam-action:<action>:<reportId>', () => {
+	test('construit les customIds spam-action:<action>:<reportId>', () => {
 		const row = buildSpamActionRow('123456789012345678-1700000000000').toJSON()
 		const customIds = row.components.map((component) =>
 			'custom_id' in component ? component.custom_id : null,

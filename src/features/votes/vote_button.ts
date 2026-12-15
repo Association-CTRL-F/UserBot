@@ -11,17 +11,13 @@ import { VoteRepository } from './vote_repository.ts'
 /** Une chaîne de promesses par message : deux clics simultanés ne s'écrasent pas à la mise à jour de l'embed. */
 const serializer = new KeyedSerializer()
 
-/**
- * Boutons ✅ ⌛ ❌ d'un vote anonyme. Les customIds `yes`, `wait` et `no` seuls sont ceux des
- * votes publiés avant la refonte ; les nouveaux votes utilisent `vote:yes|wait|no`.
- */
+/** Boutons ✅ ⌛ ❌ d'un vote anonyme (`vote:yes|wait|no`). */
 export const voteButton = defineButton({
 	kind: 'button',
 	prefix: VOTE_PREFIX,
-	aliases: ['yes', 'wait', 'no'],
 	permission: null,
-	execute: async (interaction, _args, context) => {
-		const choice = resolveVoteChoice(interaction.customId)
+	execute: async (interaction, args, context) => {
+		const choice = resolveVoteChoice(args)
 		if (choice === null) {
 			throw new VoteNotValidError('Choix de vote inconnu 😕')
 		}

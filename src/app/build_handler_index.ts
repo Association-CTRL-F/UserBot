@@ -30,14 +30,12 @@ export function buildHandlerIndex(registry: Readonly<Registry>): HandlerIndex {
 
 	const components = new Map<string, ComponentHandler>()
 	for (const component of registry.components) {
-		for (const key of [component.prefix, ...component.aliases]) {
-			addUnique(
-				components,
-				`${component.kind}:${key}`,
-				component,
-				`composant ${component.kind} « ${key} »`,
-			)
-		}
+		addUnique(
+			components,
+			`${component.kind}:${component.prefix}`,
+			component,
+			`composant ${component.kind} « ${component.prefix} »`,
+		)
 	}
 
 	// Plusieurs domaines peuvent écouter le même évènement Discord : pas de contrôle de doublon ici.

@@ -14,7 +14,7 @@ export async function warnsCreate(
 	const user = interaction.options.getUser('membre', true)
 	const reason = interaction.options.getString('raison', true).trim()
 	const notify = interaction.options.getBoolean('notify', true)
-	// Comme avant : on conserve le lien de la pièce jointe dans la base de modération.
+	// On conserve le lien de la pièce jointe dans la base de modération.
 	const preuve = interaction.options.getAttachment('preuve')?.url ?? null
 
 	await runDeferredCommand(interaction, { ephemeral: false }, async () => {

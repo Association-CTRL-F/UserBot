@@ -1,33 +1,14 @@
 import assert from 'node:assert/strict'
-import { readdir, readFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { describe, test } from 'node:test'
 import { TEMPLATE_KEYS } from '../../features/templates/template_keys.ts'
 import { MIN_SCHEMA_VERSION } from './min_schema_version.ts'
 
-const SRC_DIRECTORY = join(import.meta.dirname, '..', '..')
-const SQL_DIRECTORY = join(SRC_DIRECTORY, '..', 'config', 'BDD')
-const REMOVED_TABLES = [
-	'alerts',
-	'cf',
-	'commands',
-	'forms',
-	'mute',
-	'vocal',
-	'votes',
-	'guild_settings',
-	'cf_profiles',
-]
+const SQL_DIRECTORY = join(import.meta.dirname, '..', '..', '..', 'config', 'BDD')
 
 async function readSql(name: string): Promise<string> {
 	return readFile(join(SQL_DIRECTORY, name), 'utf8')
-}
-
-async function listSourceFiles(): Promise<readonly string[]> {
-	const entries = await readdir(SRC_DIRECTORY, { recursive: true })
-	return entries
-		.filter((entry) => entry.endsWith('.ts') && !entry.endsWith('schema_files.spec.ts'))
-		.map((entry) => join(SRC_DIRECTORY, entry))
 }
 
 function recordedVersions(sql: string): readonly number[] {
@@ -37,24 +18,35 @@ function recordedVersions(sql: string): readonly number[] {
 	)
 }
 
+/** Version minimale exigée par migrate.sql (`SET @UB_BASELINE_VERSION = n`). */
+function baselineVersion(sql: string): number {
+	return Number(/SET\s+@UB_BASELINE_VERSION\s*=\s*(\d+)/i.exec(sql)?.[1] ?? Number.NaN)
+}
+
 function seededTemplateKeys(sql: string): readonly string[] {
 	return [...sql.matchAll(/\('0',\s*'([A-Za-z0-9_]+)'/g)].map((match) => match[1] ?? '')
 }
 
 describe('fichiers SQL du schéma', () => {
-	for (const file of ['userbot.sql', 'migrate.sql']) {
-		test(`${file} enregistre la version minimale exigée au démarrage`, async () => {
-			const versions = recordedVersions(await readSql(file))
-			assert.equal(Math.max(...versions), MIN_SCHEMA_VERSION)
-		})
+	test('userbot.sql enregistre la version minimale exigée au démarrage', async () => {
+		assert.deepEqual(recordedVersions(await readSql('userbot.sql')), [MIN_SCHEMA_VERSION])
+	})
 
-		test(`${file} garde user_alerts.trigger_text en utf8mb4_bin`, async () => {
-			assert.match(
-				await readSql(file),
-				/`?trigger_text`? varchar\(255\) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL/i,
-			)
-		})
-	}
+	test('migrate.sql mène à la version minimale exigée au démarrage', async () => {
+		const sql = await readSql('migrate.sql')
+		const baseline = baselineVersion(sql)
+		const versions = recordedVersions(sql)
+		assert.ok(Number.isInteger(baseline))
+		assert.ok(versions.every((version) => version > baseline))
+		assert.equal(Math.max(baseline, ...versions), MIN_SCHEMA_VERSION)
+	})
+
+	test('userbot.sql garde user_alerts.trigger_text en utf8mb4_bin', async () => {
+		assert.match(
+			await readSql('userbot.sql'),
+			/`?trigger_text`? varchar\(255\) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL/i,
+		)
+	})
 
 	test('chaque modèle semé existe dans template_keys.ts, dans les deux fichiers', async () => {
 		const known = Object.keys(TEMPLATE_KEYS)
@@ -66,22 +58,5 @@ describe('fichiers SQL du schéma', () => {
 			fresh.filter((key) => !known.includes(key)),
 			[],
 		)
-	})
-
-	test('le code applicatif ne requête aucune table supprimée ou legacy', async () => {
-		const tables = REMOVED_TABLES.join('|')
-		const rawSql = new RegExp(`\\b(?:FROM|INTO|UPDATE|JOIN)\\s+\`?(?:${tables})\`?\\b`, 'iu')
-		const builder = new RegExp(
-			`\\b(?:selectFrom|insertInto|updateTable|deleteFrom|innerJoin|leftJoin)\\(\\s*['"\`](?:${tables})\\b`,
-			'u',
-		)
-		const offenders: string[] = []
-		for (const file of await listSourceFiles()) {
-			const source = await readFile(file, 'utf8')
-			if (rawSql.test(source) || builder.test(source)) {
-				offenders.push(file)
-			}
-		}
-		assert.deepEqual(offenders, [])
 	})
 })

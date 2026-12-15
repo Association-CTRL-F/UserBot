@@ -10,14 +10,10 @@ import { STAFF_ROLES_PREFIX } from './staff_roles_command.ts'
 import { staffRolesRequests } from './staff_roles_requests.ts'
 import { StaffMenuExpiredError } from './staff_menu_expired_error.ts'
 
-/**
- * Menu de `/staff roles` (`staff-roles:<jeton>`). L'ancien customId `roles`, sans jeton, est
- * routé ici aussi : il répond « menu expiré » au lieu de planter.
- */
+/** Menu de `/staff roles` (`staff-roles:<jeton>`), valable tant que la demande est en mémoire. */
 export const staffRolesSelect = defineStringSelect({
 	kind: 'string-select',
 	prefix: STAFF_ROLES_PREFIX,
-	aliases: ['roles'],
 	permission: PermissionFlagsBits.ManageRoles,
 	execute: async (interaction, args, context) => {
 		const token = args[0]

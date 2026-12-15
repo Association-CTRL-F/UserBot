@@ -10,11 +10,11 @@ export type BansLogsTable = {
 	discord_id: string
 	username: string
 	avatar: string | null
-	/** NULL pour les anciens bans importés (environ 1 500 lignes). */
+	/** NULL pour les bans importés sans auteur (environ 1 500 lignes). */
 	executor_id: string | null
 	executor_username: string | null
 	reason: string | null
-	/** Secondes Unix (INT), NULL pour les anciens bans importés. */
+	/** Secondes Unix (INT), NULL pour les bans importés sans date. */
 	timestamp: number | null
 }
 

@@ -10,7 +10,7 @@ const MINUTE_MS = 60_000
 
 /**
  * Clôt les propositions de ban échues (12 h sans réaction, ou 5 min sans confirmation : on
- * abandonne, comme avant), retire les réactions du bot, puis purge l'historique ancien.
+ * abandonne), retire les réactions du bot, puis purge l'historique ancien.
  */
 export const joinBanExpirationJob: ScheduledJob<AppContext> = {
 	name: 'join_ban_expiration',

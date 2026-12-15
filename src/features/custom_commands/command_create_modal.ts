@@ -8,7 +8,6 @@ import { readCustomCommandForm } from './read_custom_command_form.ts'
 export const commandCreateModal = defineModal({
 	kind: 'modal',
 	prefix: 'command-create',
-	aliases: [],
 	permission: PermissionFlagsBits.ManageGuild,
 	execute: async (interaction, _args, context) => {
 		const fields = parseCustomCommandForm(readCustomCommandForm(interaction.fields))

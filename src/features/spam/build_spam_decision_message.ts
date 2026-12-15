@@ -6,7 +6,7 @@ import type { SpamDecisionOutcome } from './spam_decision_outcome.ts'
 /**
  * Nouveau contenu du rapport après décision : décision ajoutée, boutons retirés. Les images de la
  * galerie sont rechargées puis renvoyées, car retirer les pièces jointes de l'ancien message les
- * ferait disparaître. Un ancien rapport (une seule image, parfois en simple pièce jointe) reste géré.
+ * ferait disparaître.
  */
 export async function buildSpamDecisionMessage(
 	reportMessage: Message,
@@ -19,10 +19,7 @@ export async function buildSpamDecisionMessage(
 		.addFields({ name: 'Décision modération', value: outcome.text, inline: false })
 		.setFooter({ text: `Décision prise par ${decidedBy.tag}`, iconURL: decidedBy.avatarUrl })
 
-	const imageUrls = [
-		first?.image?.url ?? reportMessage.attachments.first()?.url,
-		...others.map((other) => other.image?.url),
-	]
+	const imageUrls = [first?.image?.url, ...others.map((other) => other.image?.url)]
 	const buffers = await Promise.all(
 		imageUrls.map(async (url) => (url ? await downloadBuffer(url).catch(() => null) : null)),
 	)

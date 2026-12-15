@@ -73,15 +73,11 @@ export class HandlerIndex {
 			: undefined
 	}
 
-	/** Correspondance exacte d'abord (alias historiques), puis par préfixe avant le premier `:`. */
+	/** Résolution par le préfixe, partie du customId avant le premier `:`. */
 	#findComponent(
 		kind: ComponentHandler['kind'],
 		customId: string,
 	): ResolvedComponent<ComponentHandler> | undefined {
-		const exact = this.#components.get(`${kind}:${customId}`)
-		if (exact) {
-			return { handler: exact, args: [] }
-		}
 		const parsed = parseCustomId(customId)
 		const byPrefix = this.#components.get(`${kind}:${parsed.prefix}`)
 		return byPrefix ? { handler: byPrefix, args: parsed.args } : undefined

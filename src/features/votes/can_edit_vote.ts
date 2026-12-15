@@ -1,5 +1,5 @@
 export type VoteEditContext = {
-	/** Auteur de la commande d'origine ; `null` pour un vote ancien dont l'origine n'est pas connue. */
+	/** Auteur de la commande d'origine ; `null` si l'origine du vote n'est pas connue. */
 	readonly originalAuthorId: string | null
 	readonly editorId: string
 	readonly editorCanManageMessages: boolean

@@ -3,8 +3,8 @@ import { scheduleJoinRoleRemoval } from './schedule_join_role_removal.ts'
 
 /**
  * Au démarrage, charge tous les membres puis planifie le retrait du rôle d'arrivée de ceux qui le
- * portent encore (à `arrivée + TIMEOUT_JOIN`, ou tout de suite si c'est dépassé). Reprend aussi
- * les membres qui l'avaient reçu sous l'ancien bot ; relancer est sans effet de bord.
+ * portent encore (à `arrivée + TIMEOUT_JOIN`, ou tout de suite si c'est dépassé). Relancer est
+ * sans effet de bord.
  */
 export const joinRoleStartupEvent = defineEvent({
 	event: 'clientReady',

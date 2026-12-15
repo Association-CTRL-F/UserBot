@@ -2,7 +2,7 @@ import { EmbedBuilder } from 'discord.js'
 import type { Guild } from 'discord.js'
 import type { TemplateRepository } from '../templates/template_repository.ts'
 
-/** Texte historique, utilisé si le modèle `ban_scam` est absent de la base. */
+/** Texte par défaut, utilisé si le modèle `ban_scam` est absent de la base. */
 const FALLBACK_DESCRIPTION = `**Vous êtes à présent banni du serveur**
 Votre compte semble avoir été compromis. Pour votre sécurité, nous vous conseillons de changer vos mots de passe.
 Si vous estimez que cette sanction est illégitime, vous pouvez effectuer une demande de levée de bannissement que nous étudierons à l'adresse https://moderation.ctrl-f.info`

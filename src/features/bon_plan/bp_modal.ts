@@ -12,7 +12,6 @@ const PROPOSED_COLOR = 0x1abc9c
 export const bpModal = defineModal({
 	kind: 'modal',
 	prefix: BP_MODAL_ID,
-	aliases: [],
 	permission: PermissionFlagsBits.ManageGuild,
 	execute: async (interaction, _args, context) => {
 		const title = interaction.fields.getTextInputValue('bp-titre').trim()

@@ -20,7 +20,7 @@ export async function assertSchemaVersion(db: Kysely<UserbotDatabase>): Promise<
 	} catch (error) {
 		if (isMissingTable(error)) {
 			throw new SchemaVersionError(
-				`La table schema_migrations est absente : exécute config/BDD/migrate.sql (schéma v${MIN_SCHEMA_VERSION}) avant de démarrer le bot`,
+				'La table schema_migrations est absente : installe la base avec config/BDD/userbot.sql avant de démarrer le bot',
 				{ cause: error },
 			)
 		}
@@ -28,7 +28,7 @@ export async function assertSchemaVersion(db: Kysely<UserbotDatabase>): Promise<
 	}
 	if (version < MIN_SCHEMA_VERSION) {
 		throw new SchemaVersionError(
-			`Schéma SQL trop ancien (v${version}) : version minimale attendue v${MIN_SCHEMA_VERSION}`,
+			`Schéma SQL trop ancien (v${version}) : exécute config/BDD/migrate.sql (version minimale attendue v${MIN_SCHEMA_VERSION})`,
 		)
 	}
 }

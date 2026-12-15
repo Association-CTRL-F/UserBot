@@ -101,10 +101,17 @@ jobs:
       - name: Rejouer la migration deux fois (sans effet sur un schéma à jour)
         run: |
           for run in 1 2; do
-            mariadb -h 127.0.0.1 -u root ub_test \
-              --init-command="SET @USERBOT_GUILD_ID='123456789012345678'" \
-              < config/BDD/migrate.sql
+            mariadb -h 127.0.0.1 -u root ub_test < config/BDD/migrate.sql
           done
+
+      - name: Vérifier que la migration refuse une base non installée
+        run: |
+          mariadb -h 127.0.0.1 -u root -e "CREATE DATABASE ub_vide"
+          if mariadb -h 127.0.0.1 -u root ub_vide < config/BDD/migrate.sql; then
+            echo "migrate.sql aurait dû refuser une base sans schema_migrations"
+            exit 1
+          fi
+          mariadb -h 127.0.0.1 -u root -e "DROP DATABASE ub_vide"
 
       - name: Vérifier la version du schéma
         run: |

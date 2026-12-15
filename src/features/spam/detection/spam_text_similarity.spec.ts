@@ -12,7 +12,7 @@ type TextCase = {
 	readonly score: number
 }
 
-// Attendus enregistrés depuis l'ancienne implémentation JavaScript (dossier legacy/, supprimé après la bascule, voir l'historique git).
+// Tests de caractérisation : attendus figés, toute évolution de la détection doit être voulue.
 const cases: readonly TextCase[] = [
 	{
 		name: 'texte identique long',
@@ -361,7 +361,7 @@ const cases: readonly TextCase[] = [
 	},
 ]
 
-describe('spamTextSimilarity (caractérisation du comportement historique)', () => {
+describe('spamTextSimilarity (caractérisation)', () => {
 	for (const testCase of cases) {
 		test(testCase.name, () => {
 			const result = spamTextSimilarity(

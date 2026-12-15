@@ -21,11 +21,10 @@ function createCommand(name: string): SlashCommand {
 	})
 }
 
-function createButton(prefix: string, aliases: readonly string[] = []): ComponentHandler {
+function createButton(prefix: string): ComponentHandler {
 	return defineButton({
 		kind: 'button',
 		prefix,
-		aliases,
 		permission: null,
 		execute: () => Promise.resolve(),
 	})
@@ -35,7 +34,6 @@ function createModal(prefix: string): ComponentHandler {
 	return defineModal({
 		kind: 'modal',
 		prefix,
-		aliases: [],
 		permission: null,
 		execute: () => Promise.resolve(),
 	})
@@ -60,20 +58,11 @@ describe('buildHandlerIndex', () => {
 		)
 	})
 
-	test('refuse un préfixe ou un alias de composant en doublon', () => {
+	test('refuse un préfixe de composant en doublon', () => {
 		assert.throws(
 			() =>
 				buildHandlerIndex(
 					createRegistry({ components: [createButton('vote'), createButton('vote')] }),
-				),
-			DuplicateHandlerError,
-		)
-		assert.throws(
-			() =>
-				buildHandlerIndex(
-					createRegistry({
-						components: [createButton('vote', ['yes']), createButton('autre', ['yes'])],
-					}),
 				),
 			DuplicateHandlerError,
 		)
@@ -94,12 +83,11 @@ describe('buildHandlerIndex', () => {
 		assert.equal(index.events.length, 2)
 	})
 
-	test('résout un composant par alias exact puis par préfixe avec ses arguments', () => {
-		const index = buildHandlerIndex(
-			createRegistry({ components: [createButton('vote', ['yes'])] }),
-		)
-		assert.deepEqual(index.findButton('yes')?.args, [])
+	test('résout un composant par préfixe avec ses arguments', () => {
+		const index = buildHandlerIndex(createRegistry({ components: [createButton('vote')] }))
+		assert.deepEqual(index.findButton('vote')?.args, [])
 		assert.deepEqual(index.findButton('vote:a:b')?.args, ['a', 'b'])
+		assert.equal(index.findButton('yes'), undefined)
 		assert.equal(index.findButton('inconnu'), undefined)
 		assert.equal(index.findModal('vote:a'), undefined)
 	})

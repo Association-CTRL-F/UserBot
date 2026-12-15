@@ -26,7 +26,7 @@ export type SpamReport = {
 	readonly sanctionType: string
 	readonly status: SpamReportStatus
 	readonly score: number | null
-	/** `null` pour un signalement ancien ou dont le JSON est invalide. */
+	/** `null` si aucune explication n'est enregistrée ou si son JSON est invalide. */
 	readonly explanation: SpamExplanation | null
 	readonly handledBy: string | null
 }
