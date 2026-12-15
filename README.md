@@ -1,6 +1,6 @@
 # UserBot
 
-Bot du serveur Discord d'Entraide Informatique - Capetlevrai, maintenu par l'association CTRL-F.
+Bot du serveur Discord d'Entraide Informatique, maintenu par l'association CTRL-F.
 
 [![Release](https://img.shields.io/github/v/release/Association-CTRL-F/UserBot?include_prereleases)](https://github.com/Association-CTRL-F/UserBot/releases)
 
