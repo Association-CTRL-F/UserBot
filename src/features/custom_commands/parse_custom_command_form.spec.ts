@@ -8,19 +8,28 @@ function build(overrides: Partial<CustomCommandFormInput> = {}): CustomCommandFo
 	return {
 		name: 'Regles',
 		aliases: '',
-		active: '1',
 		content: ' Bonjour ',
-		button: '',
+		buttonLabel: '',
+		buttonUrl: '',
 		...overrides,
 	}
 }
 
+function rejection(overrides: Partial<CustomCommandFormInput>): string {
+	try {
+		parseCustomCommandForm(build(overrides))
+	} catch (error) {
+		assert.ok(error instanceof InvalidCustomCommandError)
+		return error.message
+	}
+	assert.fail('le formulaire aurait dû être refusé')
+}
+
 describe('parseCustomCommandForm', () => {
-	test('normalise le nom et le contenu', () => {
+	test('normalise le nom et le contenu, sans bouton', () => {
 		assert.deepEqual(parseCustomCommandForm(build()), {
 			name: 'regles',
 			aliases: [],
-			isActive: true,
 			content: 'Bonjour',
 			buttonLabel: null,
 			buttonUrl: null,
@@ -33,52 +42,38 @@ describe('parseCustomCommandForm', () => {
 	})
 
 	test('refuse un nom ou un alias non alphanumérique', () => {
-		assert.throws(
-			() => parseCustomCommandForm(build({ name: 'a-b' })),
-			InvalidCustomCommandError,
-		)
-		assert.throws(
-			() => parseCustomCommandForm(build({ aliases: 'ok,a_b' })),
-			InvalidCustomCommandError,
-		)
-	})
-
-	test('refuse une activation autre que 0 ou 1', () => {
-		assert.throws(
-			() => parseCustomCommandForm(build({ active: 'oui' })),
-			InvalidCustomCommandError,
-		)
-		assert.equal(parseCustomCommandForm(build({ active: '0' })).isActive, false)
+		assert.match(rejection({ name: 'a-b' }), /nom de commande/)
+		assert.match(rejection({ aliases: 'ok,a_b' }), /alias/)
 	})
 
 	test('refuse un contenu vide', () => {
-		assert.throws(
-			() => parseCustomCommandForm(build({ content: '  ' })),
-			InvalidCustomCommandError,
-		)
+		assert.match(rejection({ content: '  ' }), /vide/)
 	})
 
-	test('lit un bouton Texte|||Lien', () => {
-		const fields = parseCustomCommandForm(build({ button: ' Site ||| https://exemple.com ' }))
+	test('lit le texte et le lien du bouton, sans les espaces autour', () => {
+		const fields = parseCustomCommandForm(
+			build({ buttonLabel: ' Site ', buttonUrl: ' https://exemple.com ' }),
+		)
 		assert.equal(fields.buttonLabel, 'Site')
 		assert.equal(fields.buttonUrl, 'https://exemple.com')
 	})
 
-	test('refuse un bouton mal formé, un lien non http(s) ou un texte trop long', () => {
-		for (const button of [
-			'Site',
-			'|||https://exemple.com',
-			'Site|||',
-			'A|||https://x.fr|||B',
-			'Site|||ftp://exemple.com',
-			'Site|||pas un lien',
-			`${'a'.repeat(81)}|||https://exemple.com`,
-		]) {
-			assert.throws(
-				() => parseCustomCommandForm(build({ button })),
-				InvalidCustomCommandError,
-				button,
-			)
-		}
+	test('dit ce qui manque quand le bouton est incomplet', () => {
+		assert.match(rejection({ buttonLabel: 'Site' }), /pas de lien/)
+		assert.match(rejection({ buttonUrl: 'https://exemple.com' }), /pas de texte/)
+	})
+
+	test('refuse un lien non http(s), invalide ou trop long, et un texte trop long', () => {
+		const label = 'Site'
+		assert.match(rejection({ buttonLabel: label, buttonUrl: 'ftp://exemple.com' }), /http/)
+		assert.match(rejection({ buttonLabel: label, buttonUrl: 'pas un lien' }), /pas valide/)
+		assert.match(
+			rejection({ buttonLabel: label, buttonUrl: `https://exemple.com/${'a'.repeat(500)}` }),
+			/512/,
+		)
+		assert.match(
+			rejection({ buttonLabel: 'a'.repeat(81), buttonUrl: 'https://exemple.com' }),
+			/80/,
+		)
 	})
 })

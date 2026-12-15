@@ -17,12 +17,11 @@ export function buildCustomCommandPrefill(
 			`Le contenu de **${command.name}** dépasse ${MODAL_VALUE_MAX_LENGTH} caractères : Discord ne permet pas de le modifier dans un formulaire 😕`,
 		)
 	}
-	const hasButton = command.buttonLabel !== null || command.buttonUrl !== null
 	return {
 		name: command.name,
 		aliases: command.triggers.filter((trigger) => trigger !== command.name).join(', '),
-		active: command.isActive ? '1' : '0',
 		content: command.content,
-		button: hasButton ? `${command.buttonLabel ?? ''}|||${command.buttonUrl ?? ''}` : '',
+		buttonLabel: command.buttonLabel ?? '',
+		buttonUrl: command.buttonUrl ?? '',
 	}
 }

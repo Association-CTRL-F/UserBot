@@ -6,8 +6,8 @@ export function readCustomCommandForm(fields: ModalSubmitFields): CustomCommandF
 	return {
 		name: fields.getTextInputValue('name'),
 		aliases: fields.getTextInputValue('aliases'),
-		active: fields.getTextInputValue('active'),
 		content: fields.getTextInputValue('content'),
-		button: fields.getTextInputValue('button'),
+		buttonLabel: fields.getTextInputValue('button_label'),
+		buttonUrl: fields.getTextInputValue('button_url'),
 	}
 }

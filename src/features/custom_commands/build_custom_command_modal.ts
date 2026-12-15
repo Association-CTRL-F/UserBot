@@ -1,5 +1,6 @@
 import { ModalBuilder, TextInputBuilder, TextInputStyle } from 'discord.js'
 import { buildLabeledTextInput } from '../../shared/build_labeled_text_input.ts'
+import { BUTTON_LIMITS } from './custom_command_button_limits.ts'
 import type { CustomCommandFormInput } from './parse_custom_command_form.ts'
 
 type ModalOptions = {
@@ -13,7 +14,10 @@ function withValue(input: TextInputBuilder, value: string | undefined): TextInpu
 	return value === undefined || value === '' ? input : input.setValue(value)
 }
 
-/** Formulaire de création/modification d'une commande ; les identifiants des champs sont fixes. */
+/**
+ * Formulaire de création/modification d'une commande (5 champs, le maximum d'un formulaire
+ * Discord) ; les identifiants des champs sont fixes, lus par `readCustomCommandForm`.
+ */
 export function buildCustomCommandModal(options: Readonly<ModalOptions>): ModalBuilder {
 	const { prefill } = options
 	return new ModalBuilder()
@@ -21,7 +25,7 @@ export function buildCustomCommandModal(options: Readonly<ModalOptions>): ModalB
 		.setTitle(options.title)
 		.addLabelComponents(
 			buildLabeledTextInput(
-				'Nom de la commande',
+				'Nom',
 				withValue(
 					new TextInputBuilder()
 						.setCustomId('name')
@@ -31,29 +35,21 @@ export function buildCustomCommandModal(options: Readonly<ModalOptions>): ModalB
 						.setRequired(true),
 					prefill?.name,
 				),
+				'Lettres et chiffres uniquement, sans le préfixe',
 			),
 			buildLabeledTextInput(
-				'Alias de la commande',
+				'Alias',
 				withValue(
 					new TextInputBuilder()
 						.setCustomId('aliases')
-						.setStyle(TextInputStyle.Paragraph)
+						.setStyle(TextInputStyle.Short)
 						.setRequired(false),
 					prefill?.aliases,
 				),
+				'Autres noms, séparés par des virgules ou des espaces',
 			),
 			buildLabeledTextInput(
-				'Activation (1 = activée, 0 = désactivée)',
-				new TextInputBuilder()
-					.setCustomId('active')
-					.setStyle(TextInputStyle.Short)
-					.setValue(prefill?.active ?? '1')
-					.setMinLength(1)
-					.setMaxLength(1)
-					.setRequired(true),
-			),
-			buildLabeledTextInput(
-				'Contenu de la commande',
+				'Contenu',
 				withValue(
 					new TextInputBuilder()
 						.setCustomId('content')
@@ -65,14 +61,28 @@ export function buildCustomCommandModal(options: Readonly<ModalOptions>): ModalB
 				),
 			),
 			buildLabeledTextInput(
-				'Infos du bouton de la commande',
+				'Texte du bouton',
 				withValue(
 					new TextInputBuilder()
-						.setCustomId('button')
-						.setPlaceholder('Texte|||https://exemple.com')
+						.setCustomId('button_label')
 						.setStyle(TextInputStyle.Short)
+						.setMaxLength(BUTTON_LIMITS.labelMaxLength)
+						.setPlaceholder('Site officiel')
 						.setRequired(false),
-					prefill?.button,
+					prefill?.buttonLabel,
+				),
+				'Facultatif : laissez texte et lien vides pour ne pas mettre de bouton',
+			),
+			buildLabeledTextInput(
+				'Lien du bouton',
+				withValue(
+					new TextInputBuilder()
+						.setCustomId('button_url')
+						.setStyle(TextInputStyle.Short)
+						.setMaxLength(BUTTON_LIMITS.urlMaxLength)
+						.setPlaceholder('https://exemple.com')
+						.setRequired(false),
+					prefill?.buttonUrl,
 				),
 			),
 		)

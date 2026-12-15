@@ -14,8 +14,9 @@ export type CommandSavedReply = {
 export function buildCommandSavedReply(
 	action: 'créée' | 'modifiée',
 	fields: Readonly<CustomCommandFields>,
+	isActive: boolean,
 ): CommandSavedReply {
-	const status = fields.isActive ? '**activée**' : '**désactivée**'
+	const status = isActive ? '**activée**' : '**désactivée**'
 	const aliases =
 		fields.aliases.length > 0 ? `\n\n__Alias :__\n\`\`\`${fields.aliases.join(',')}\`\`\`` : ''
 	const header = `La commande **${fields.name}** a bien été ${action} et est ${status} 👌${aliases}\n__Prévisualisation :__\n\n`

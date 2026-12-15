@@ -11,10 +11,16 @@ import { CUSTOM_COMMAND_COLUMNS, hydrateCustomCommands } from './hydrate_custom_
 export type CreateCustomCommandInput = CustomCommandFields & {
 	readonly guildId: string
 	readonly createdBy: string
+	readonly isActive: boolean
 }
 
 export type UpdateCustomCommandInput = CustomCommandFields & {
 	readonly updatedBy: string
+}
+
+export type CustomCommandSummary = {
+	readonly name: string
+	readonly isActive: boolean
 }
 
 function allTriggers(fields: Readonly<CustomCommandFields>): string[] {
@@ -67,6 +73,17 @@ export class CustomCommandRepository {
 		return row === undefined
 			? null
 			: ((await hydrateCustomCommands(this.#db, [row]))[0] ?? null)
+	}
+
+	/** Nom et état de toutes les commandes du serveur, triées par nom (autocomplétion). */
+	async listSummaries(guildId: string): Promise<CustomCommandSummary[]> {
+		const rows = await this.#db
+			.selectFrom('custom_commands')
+			.select(['command_name', 'is_active'])
+			.where('guild_id', '=', guildId)
+			.orderBy('command_name')
+			.execute()
+		return rows.map((row) => ({ name: row.command_name, isActive: row.is_active === 1 }))
 	}
 
 	/** Commandes actives du serveur, triées par nom. */
@@ -124,7 +141,10 @@ export class CustomCommandRepository {
 		}
 	}
 
-	/** Met à jour la commande et remplace ses noms/alias ; `false` si elle n'existe plus. */
+	/**
+	 * Met à jour la commande et remplace ses noms/alias, sans toucher à son activation ;
+	 * `false` si elle n'existe plus.
+	 */
 	async update(id: string, input: Readonly<UpdateCustomCommandInput>): Promise<boolean> {
 		const triggers = allTriggers(input)
 		let guildId = ''
@@ -148,7 +168,6 @@ export class CustomCommandRepository {
 					.updateTable('custom_commands')
 					.set({
 						command_name: input.name,
-						is_active: input.isActive ? 1 : 0,
 						content: input.content,
 						button_label: input.buttonLabel,
 						button_url: input.buttonUrl,
@@ -167,6 +186,16 @@ export class CustomCommandRepository {
 		} catch (error) {
 			throw await this.#translateDuplicate(error, guildId, triggers, id)
 		}
+	}
+
+	/** Active ou désactive la commande ; `false` si elle n'existe plus. */
+	async setActive(id: string, isActive: boolean, updatedBy: string): Promise<boolean> {
+		const result = await this.#db
+			.updateTable('custom_commands')
+			.set({ is_active: isActive ? 1 : 0, updated_by: updatedBy, updated_at: new Date() })
+			.where('id', '=', id)
+			.executeTakeFirst()
+		return result.numUpdatedRows > 0n
 	}
 
 	/** Supprime la commande (ses noms et alias suivent en cascade) ; `false` si absente. */

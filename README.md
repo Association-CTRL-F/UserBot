@@ -72,7 +72,7 @@ Tout bannissement (commande, bouton anti-spam, réaction) lève d'abord le timeo
 | `<préfixe>nom` (par défaut `!nom`) | Exécute une commande personnalisée (4 s de délai entre deux usages) | Tous |
 | `/commands view` | Liste les commandes, ou détaille l'une d'elles | Tous |
 | `/stats commands` | Statistiques d'utilisation des commandes | Tous |
-| `/commands-admin create`, `edit`, `del` | Crée, modifie ou supprime une commande (nom, alias, contenu, bouton lien) | Gérer le serveur |
+| `/commands-admin create`, `edit`, `enable`, `disable`, `del` | Crée ou modifie une commande dans un formulaire (nom, alias, contenu, texte et lien du bouton facultatif), l'active, la désactive ou la supprime ; le nom est proposé par autocomplétion | Gérer le serveur |
 | menu utilisateur `userdiag` | Envoie à un membre le contenu de la commande personnalisée nommée `userdiag` (à créer) | Tous |
 
 ### Modèles de messages et formulaires

@@ -23,22 +23,22 @@ function build(overrides: Partial<CustomCommand> = {}): CustomCommand {
 }
 
 describe('buildCustomCommandPrefill', () => {
-	test('préremplit nom, alias, activation et contenu', () => {
+	test('préremplit nom, alias et contenu, sans bouton', () => {
 		assert.deepEqual(buildCustomCommandPrefill(build()), {
 			name: 'regles',
 			aliases: 'aide, faq',
-			active: '1',
 			content: 'Contenu',
-			button: '',
+			buttonLabel: '',
+			buttonUrl: '',
 		})
 	})
 
-	test('reconstitue le champ bouton', () => {
+	test('préremplit le texte et le lien du bouton dans leurs champs', () => {
 		const prefill = buildCustomCommandPrefill(
-			build({ isActive: false, buttonLabel: 'Site', buttonUrl: 'https://exemple.com' }),
+			build({ buttonLabel: 'Site', buttonUrl: 'https://exemple.com' }),
 		)
-		assert.equal(prefill.active, '0')
-		assert.equal(prefill.button, 'Site|||https://exemple.com')
+		assert.equal(prefill.buttonLabel, 'Site')
+		assert.equal(prefill.buttonUrl, 'https://exemple.com')
 	})
 
 	test('refuse un contenu de plus de 4000 caractères', () => {

@@ -5,6 +5,7 @@ import { CustomCommandRepository } from './custom_command_repository.ts'
 import { parseCustomCommandForm } from './parse_custom_command_form.ts'
 import { readCustomCommandForm } from './read_custom_command_form.ts'
 
+/** Une nouvelle commande est active dès sa création. */
 export const commandCreateModal = defineModal({
 	kind: 'modal',
 	prefix: 'command-create',
@@ -15,7 +16,8 @@ export const commandCreateModal = defineModal({
 			...fields,
 			guildId: interaction.guildId,
 			createdBy: interaction.user.id,
+			isActive: true,
 		})
-		await interaction.reply(buildCommandSavedReply('créée', fields))
+		await interaction.reply(buildCommandSavedReply('créée', fields, true))
 	},
 })

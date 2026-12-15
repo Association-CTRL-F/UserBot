@@ -91,10 +91,10 @@ describe('CustomCommandRepository (base réelle)', { skip: databaseUrl === undef
 		assert.equal(await repository.findByName(guildId, 'autre'), null)
 	})
 
-	test('update renomme la commande et remplace ses alias', async () => {
-		const id = await repository.create(build('regles', { aliases: ['aide'] }))
+	test('update renomme la commande et remplace ses alias sans toucher à son activation', async () => {
+		const id = await repository.create(build('regles', { aliases: ['aide'], isActive: false }))
 		const updated = await repository.update(id, {
-			...build('reglement', { aliases: ['regles'], isActive: false }),
+			...build('reglement', { aliases: ['regles'] }),
 			updatedBy: '222222222222222222',
 		})
 		assert.equal(updated, true)
@@ -124,6 +124,24 @@ describe('CustomCommandRepository (base réelle)', { skip: databaseUrl === undef
 			await repository.update('999999999999', { ...build('x'), updatedBy: '1' }),
 			false,
 		)
+	})
+
+	test('setActive change l’activation et renvoie false pour une commande inconnue', async () => {
+		const id = await repository.create(build('regles'))
+		assert.equal(await repository.setActive(id, false, '333333333333333333'), true)
+		const command = await repository.getById(id)
+		assert.equal(command?.isActive, false)
+		assert.equal(command.updatedBy, '333333333333333333')
+		assert.equal(await repository.setActive('999999999999', true, '1'), false)
+	})
+
+	test('listSummaries liste toutes les commandes, triées, avec leur état', async () => {
+		await repository.create(build('b'))
+		await repository.create(build('a', { isActive: false }))
+		assert.deepEqual(await repository.listSummaries(guildId), [
+			{ name: 'a', isActive: false },
+			{ name: 'b', isActive: true },
+		])
 	})
 
 	test('delete supprime la commande et libère ses noms', async () => {
