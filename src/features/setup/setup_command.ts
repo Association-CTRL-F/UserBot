@@ -4,16 +4,18 @@ import { CHANNEL_SETTING_CHOICES } from './channel_setting_choices.ts'
 import { handleSetupBot } from './handle_setup_bot.ts'
 import { handleSetupChannel } from './handle_setup_channel.ts'
 import { handleSetupManager } from './handle_setup_manager.ts'
+import { handleSetupReset } from './handle_setup_reset.ts'
 import { handleSetupRole } from './handle_setup_role.ts'
 import { handleSetupView } from './handle_setup_view.ts'
 import { MANAGER_SETTING_CHOICES } from './manager_setting_choices.ts'
 import { ROLE_SETTING_CHOICES } from './role_setting_choices.ts'
+import { setupAutocomplete } from './setup_autocomplete.ts'
 
 export const setupCommand = defineSlashCommand({
 	kind: 'slash',
 	data: new SlashCommandBuilder()
 		.setName('setup')
-		.setDescription('Configure le bot sans écraser les autres paramètres')
+		.setDescription('Configure le bot (valeurs en base, prioritaires sur config.json)')
 		.addSubcommand((sub) =>
 			sub.setName('view').setDescription('Affiche la configuration actuelle'),
 		)
@@ -95,6 +97,18 @@ export const setupCommand = defineSlashCommand({
 						.setDescription('IDs séparés par des virgules ; "off" pour vider')
 						.setRequired(true),
 				),
+		)
+		.addSubcommand((sub) =>
+			sub
+				.setName('reset')
+				.setDescription('Revient à la valeur de config.json pour une clé, ou toutes')
+				.addStringOption((option) =>
+					option
+						.setName('cle')
+						.setDescription('Clé enregistrée en base, ou « tout »')
+						.setAutocomplete(true)
+						.setRequired(true),
+				),
 		),
 	permission: PermissionFlagsBits.Administrator,
 	execute: async (interaction, context) => {
@@ -109,8 +123,11 @@ export const setupCommand = defineSlashCommand({
 				return handleSetupRole(interaction, context)
 			case 'manager':
 				return handleSetupManager(interaction, context)
+			case 'reset':
+				return handleSetupReset(interaction, context)
 			default:
 				return undefined
 		}
 	},
+	autocomplete: setupAutocomplete,
 })

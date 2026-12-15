@@ -16,8 +16,9 @@ export async function handleSetupRole(
 	)
 	const role = interaction.options.getRole('role', true)
 	const before = context.config.current.guild.roles[setting.value]
-	const after = await context.config.update((current) =>
-		applyRoleSetting(current, setting.value, role.id),
+	const after = await context.config.update(
+		(current) => applyRoleSetting(current, setting.value, role.id),
+		interaction.user.id,
 	)
 	await replySetupResult(
 		interaction,

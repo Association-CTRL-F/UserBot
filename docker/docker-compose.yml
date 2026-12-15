@@ -10,8 +10,8 @@ services:
             CONFIG_PATH: /usr/src/app/config/env/config.json
             HEALTH_PORT: 3000
         volumes:
-            # Montage du dossier pour permettre le remplacement atomique de config.json.
-            - ../config/env:/usr/src/app/config/env:rw
+            # config.json et banEmotesAtJoin.json, lus seulement (/setup enregistre en base).
+            - ../config/env:/usr/src/app/config/env:ro
         read_only: true
         tmpfs:
             - /tmp:size=64m,noexec,nosuid,nodev

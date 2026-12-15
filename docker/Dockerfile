@@ -11,7 +11,7 @@ ENV NODE_ENV=production \
     HEALTH_PORT=3000
 WORKDIR /usr/src/app
 # UID 1000 : même propriétaire que l'utilisateur `node` des images officielles,
-# il doit pouvoir écrire dans le dossier config/env monté (réécriture de config.json par /setup).
+# il doit pouvoir lire le dossier config/env monté (config.json, banEmotesAtJoin.json).
 COPY --from=dependencies --chown=1000:1000 /usr/src/app/node_modules ./node_modules
 COPY --chown=1000:1000 package.json ./package.json
 COPY --chown=1000:1000 src ./src

@@ -16,8 +16,9 @@ export async function handleSetupChannel(
 	)
 	const channel = interaction.options.getChannel('salon', true)
 	const before = context.config.current.guild.channels[setting.value]
-	const after = await context.config.update((current) =>
-		applyChannelSetting(current, setting.value, channel.id),
+	const after = await context.config.update(
+		(current) => applyChannelSetting(current, setting.value, channel.id),
+		interaction.user.id,
 	)
 	await replySetupResult(
 		interaction,

@@ -21,7 +21,10 @@ export async function handleSetupBot(
 		return
 	}
 	const before = context.config.current
-	const after = await context.config.update((current) => applyBotSetting(current, input))
+	const after = await context.config.update(
+		(current) => applyBotSetting(current, input),
+		interaction.user.id,
+	)
 	if (before.richPresenceText !== after.richPresenceText) {
 		updateBotPresence(context)
 	}

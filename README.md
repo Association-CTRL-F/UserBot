@@ -129,9 +129,10 @@ Bans et débans (`LOGS_BANS_CHANNEL_ID`), messages supprimés avec pièces joint
 | `/setup channel` | `type` (un des salons de `guild.channels`) + `salon` (textuel ou d'annonces) | Administrateur |
 | `/setup role` | `type` (un des rôles de `guild.roles`) + `role` | Administrateur |
 | `/setup manager` | `type` (une des 4 listes de salons) + `salons` (IDs séparés par des virgules, ou `off`) | Administrateur |
+| `/setup reset` | `cle` (une valeur enregistrée en base, ou `tout`) : revient à la valeur de `config.json` | Administrateur |
 | `/doctor` | Diagnostic : connexion aux 3 bases, version du schéma, Discord, scheduler, salons, rôles et listes configurés, permissions du bot, `banEmotesAtJoin.json`, modèles requis, éléments bloqués en échec (rappels, mutes, tâches planifiées, giveaways), `TIMEOUT_JOIN` | Administrateur |
 
-Toute modification de `/setup` est validée avant d'être écrite dans `config.json`.
+Le bot n'écrit jamais `config.json` (géré par l'infra) : toute modification de `/setup` est validée, puis enregistrée en base (table `guild_config_overrides`), où elle passe devant la valeur du fichier. Seules les clés différentes du fichier sont gardées ; `/setup view` les liste avec la valeur qu'elles remplacent, et le démarrage les annonce dans les logs.
 
 ## Mise en place du bot
 
@@ -220,7 +221,7 @@ Copiez [`config/env/bot.example.env`](config/env/bot.example.env) en `config/env
 
 #### Configuration du serveur (`config.json`)
 
-Copiez [`config/env/config.example.json`](config/env/config.example.json) en `config/env/config.json` et renseignez au minimum `guild.GUILD_ID`. Le fichier peut être édité à la main (redémarrage nécessaire) ou depuis Discord avec `/setup`, qui le réécrit après validation.
+Copiez [`config/env/config.example.json`](config/env/config.example.json) en `config/env/config.json` et renseignez au minimum `guild.GUILD_ID`. Le fichier est édité à la main (redémarrage nécessaire) ; `/setup` ne le modifie pas, il enregistre ses valeurs en base, prioritaires sur le fichier (`/setup reset` pour revenir au fichier). `guild.GUILD_ID` ne se règle que dans le fichier.
 
 | Clé | Rôle |
 | --- | --- |
@@ -290,7 +291,7 @@ La base de données doit être préparée au préalable (cf. [Bases de données]
 
 - L'image est `registry.ctrl-f.info/ctrlfdocker/userbot`, publiée à chaque tag `vX.Y.Z` (qui crée aussi la [release GitHub](https://github.com/Association-CTRL-F/UserBot/releases)). Par défaut le compose utilise `latest` ; pour figer une version : `USERBOT_IMAGE=registry.ctrl-f.info/ctrlfdocker/userbot:26.12.1`.
 - C'est une image **distroless** (Node 26, sans shell) qui tourne avec l'UID 1000, système de fichiers en lecture seule.
-- Le dossier `config/env` est monté en lecture-écriture (`/setup` y réécrit `config.json` par remplacement atomique) : il doit être **accessible en écriture par l'UID 1000**.
+- Le dossier `config/env` est monté en lecture seule : il doit être **lisible par l'UID 1000**. `/setup` enregistre ses modifications en base.
 - Le healthcheck interroge le port 3000 : `/health/live` (processus vivant) et `/health/ready` (Discord connecté, bases joignables, scheduler actif).
 - Le container publie les commandes slash à son démarrage : aucun déploiement de commandes à faire à part.
 

@@ -117,6 +117,22 @@ CREATE TABLE `giveaway_winners` (
 
 -- --------------------------------------------------------
 
+--
+-- Table structure for table `guild_config_overrides`
+--
+-- Valeurs de configuration modifiees par /setup, prioritaires sur config.json (gere par l'infra).
+--
+
+CREATE TABLE `guild_config_overrides` (
+  `guild_id` varchar(20) NOT NULL,
+  `setting_key` varchar(100) NOT NULL,
+  `value_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`value_json`)),
+  `updated_by_user_id` varchar(20) DEFAULT NULL,
+  `updated_at` datetime(3) NOT NULL DEFAULT current_timestamp(3) ON UPDATE current_timestamp(3)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- --------------------------------------------------------
+
 -- --------------------------------------------------------
 
 --
@@ -261,12 +277,13 @@ CREATE TABLE `schema_migrations` (
 --
 -- Dumping data for table `schema_migrations`
 --
--- Le bot refuse de démarrer si MAX(version) < 6 (MIN_SCHEMA_VERSION) : ce dump correspond au schéma
--- produit par config/BDD/migrate.sql (v6).
+-- Le bot refuse de démarrer si MAX(version) < 7 (MIN_SCHEMA_VERSION) : ce dump correspond au schéma
+-- produit par config/BDD/migrate.sql (v7).
 --
 
 INSERT INTO `schema_migrations` (`version`, `name`) VALUES
-(6, 'refonte_typescript');
+(6, 'refonte_typescript'),
+(7, 'guild_config_overrides');
 
 -- --------------------------------------------------------
 
@@ -382,6 +399,12 @@ ALTER TABLE `giveaways`
 --
 ALTER TABLE `giveaway_winners`
   ADD PRIMARY KEY (`giveaway_id`,`user_id`);
+
+--
+-- Indexes for table `guild_config_overrides`
+--
+ALTER TABLE `guild_config_overrides`
+  ADD PRIMARY KEY (`guild_id`,`setting_key`);
 
 --
 -- Indexes for table `join_ban_prompts`

@@ -16,8 +16,9 @@ export async function handleSetupManager(
 	)
 	const raw = interaction.options.getString('salons', true)
 	const before = context.config.current.guild.managers[setting.value]
-	const after = await context.config.update((current) =>
-		applyManagerSetting(current, setting.value, raw),
+	const after = await context.config.update(
+		(current) => applyManagerSetting(current, setting.value, raw),
+		interaction.user.id,
 	)
 	await replySetupResult(
 		interaction,
