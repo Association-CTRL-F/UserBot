@@ -194,6 +194,8 @@ Copiez [`config/env/bot.example.env`](config/env/bot.example.env) en `config/env
 | `DB_POOL_SIZE` | `10` | Connexions par base (1 à 100) |
 | `CONFIG_PATH` | `./config/env/config.json` | Chemin de `config.json` ; `banEmotesAtJoin.json` est lu dans le même dossier |
 | `HEALTH_PORT` | `3000` | Port du serveur de healthcheck (`0` : port libre) |
+| `HEALTH_ERROR_THRESHOLD` | `5` | Nombre d'erreurs loguées à partir duquel `/health/errors` répond 503 |
+| `HEALTH_ERROR_WINDOW_MINUTES` | `15` | Fenêtre glissante de `/health/errors`, en minutes (1 à 1440) |
 | `SCHEDULER_INTERVAL_MS` | `10000` | Intervalle de traitement des tâches durables (100 minimum) |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` ou `fatal` |
 | `LOG_PRETTY` | `false` | `true` : logs lisibles plutôt que JSON |
@@ -282,7 +284,7 @@ La base de données doit être préparée au préalable (cf. [Bases de données]
 - L'image est `registry.ctrl-f.info/ctrlfdocker/userbot`, publiée à chaque tag `vX.Y.Z` (qui crée aussi la [release GitHub](https://github.com/Association-CTRL-F/UserBot/releases)). Par défaut le compose utilise `latest` ; pour figer une version : `USERBOT_IMAGE=registry.ctrl-f.info/ctrlfdocker/userbot:26.12.1`.
 - C'est une image **distroless** (Node 26, sans shell) qui tourne avec l'UID 1000, système de fichiers en lecture seule.
 - Le dossier `config/env` est monté en lecture seule : il doit être **lisible par l'UID 1000**. `/setup` enregistre ses modifications en base.
-- Le healthcheck interroge le port 3000 : `/health/live` (processus vivant) et `/health/ready` (Discord connecté, bases joignables, scheduler actif).
+- Le healthcheck interroge le port 3000 : `/health/live` (processus vivant) et `/health/ready` (Discord connecté, bases joignables, scheduler actif). `/health/errors` répond 503 quand le bot a logué trop d'erreurs récemment (`HEALTH_ERROR_THRESHOLD` sur `HEALTH_ERROR_WINDOW_MINUTES`) : il n'est pas utilisé par le healthcheck Docker mais par Uptime Kuma, qui prévient sur Discord, comme pour `/health/ready`.
 - Le container publie les commandes slash à son démarrage : aucun déploiement de commandes à faire à part.
 
 ## Développement

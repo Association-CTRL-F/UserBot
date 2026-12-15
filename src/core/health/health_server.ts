@@ -2,6 +2,8 @@ import { createServer } from 'node:http'
 import type { Server, ServerResponse } from 'node:http'
 import { sql } from 'kysely'
 import type { AppContext } from '../../app/app_context.ts'
+import { describeErrorHealth } from './describe_error_health.ts'
+import type { ErrorWindow } from './error_window.ts'
 
 function sendJson(
 	response: ServerResponse,
@@ -34,10 +36,25 @@ async function answerReady(context: AppContext, response: ServerResponse): Promi
 	})
 }
 
-export function startHealthServer(context: AppContext): Server {
+function answerErrors(context: AppContext, errors: ErrorWindow, response: ServerResponse): void {
+	const health = describeErrorHealth(
+		errors.count(),
+		context.env.HEALTH_ERROR_THRESHOLD,
+		context.env.HEALTH_ERROR_WINDOW_MINUTES,
+	)
+	sendJson(response, health.httpStatus, health.body)
+}
+
+/**
+ * `/health/live` et `/health/ready` servent au healthcheck Docker ; `/health/errors` à une sonde
+ * externe qui alerte quand le bot logue trop d'erreurs.
+ */
+export function startHealthServer(context: AppContext, errors: ErrorWindow): Server {
 	const server = createServer((request, response) => {
 		if (request.url === '/health/live') {
 			sendJson(response, 200, { status: 'alive' })
+		} else if (request.url === '/health/errors') {
+			answerErrors(context, errors, response)
 		} else if (request.url === '/health/ready') {
 			answerReady(context, response).catch((error: unknown) => {
 				context.logger.error({ error }, 'Échec de la sonde de disponibilité')

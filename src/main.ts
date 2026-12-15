@@ -21,8 +21,10 @@ import type { Databases } from './core/database/create_databases.ts'
 import { muteExpirationJob } from './features/moderation/mutes/mute_expiration_job.ts'
 import { scheduledTasksJob } from './features/scheduled_tasks/scheduled_tasks_job.ts'
 import { spamRetentionJob } from './features/spam/spam_retention_job.ts'
+import { createErrorWindow } from './core/health/error_window.ts'
 import { startHealthServer } from './core/health/health_server.ts'
 import { createLogger } from './core/logger/logger.ts'
+import { withErrorCounting } from './core/logger/with_error_counting.ts'
 import { shutdownTelemetry } from './core/telemetry/shutdown_telemetry.ts'
 import { DurableScheduler } from './core/scheduler/durable_scheduler.ts'
 
@@ -47,7 +49,11 @@ async function main(): Promise<void> {
 
 	try {
 		const env = loadEnv()
-		const logger = createLogger({ level: env.LOG_LEVEL, pretty: env.LOG_PRETTY })
+		const errors = createErrorWindow(env.HEALTH_ERROR_WINDOW_MINUTES * 60_000)
+		const logger = withErrorCounting(
+			createLogger({ level: env.LOG_LEVEL, pretty: env.LOG_PRETTY }),
+			errors,
+		)
 		databases = createDatabases(env)
 		await assertSchemaVersion(databases.userbot)
 		const config = await ConfigStore.load({
@@ -87,7 +93,7 @@ async function main(): Promise<void> {
 		for (const event of handlers.events) {
 			event.register(client, context)
 		}
-		healthServer = startHealthServer(context)
+		healthServer = startHealthServer(context, errors)
 		const server = healthServer
 
 		const stop = (signal: string, exitCode: number): Promise<void> =>

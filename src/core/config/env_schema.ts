@@ -26,6 +26,9 @@ export const envSchema = z
 		DB_POOL_SIZE: z.coerce.number().int().min(1).max(100).default(10),
 		CONFIG_PATH: z.string().trim().min(1).default('./config/env/config.json'),
 		HEALTH_PORT: z.coerce.number().int().min(0).max(65535).default(3000),
+		// `/health/errors` répond 503 dès que ce nombre d'erreurs est logué sur la fenêtre.
+		HEALTH_ERROR_THRESHOLD: z.coerce.number().int().min(1).default(5),
+		HEALTH_ERROR_WINDOW_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
 		SCHEDULER_INTERVAL_MS: z.coerce.number().int().min(100).default(10_000),
 		LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error', 'fatal']).default('info'),
 		LOG_PRETTY: booleanFromString.default(false),

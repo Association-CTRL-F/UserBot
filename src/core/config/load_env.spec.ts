@@ -25,6 +25,8 @@ describe('loadEnv', () => {
 		assert.equal(env.DB_POOL_SIZE, 10)
 		assert.equal(env.CONFIG_PATH, './config/env/config.json')
 		assert.equal(env.HEALTH_PORT, 3000)
+		assert.equal(env.HEALTH_ERROR_THRESHOLD, 5)
+		assert.equal(env.HEALTH_ERROR_WINDOW_MINUTES, 15)
 		assert.equal(env.SCHEDULER_INTERVAL_MS, 10_000)
 		assert.equal(env.LOG_LEVEL, 'info')
 		assert.equal(env.LOG_PRETTY, false)
