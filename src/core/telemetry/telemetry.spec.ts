@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
+import { discordRequestName } from './discord_request_name.ts'
 import { redactDiscordUrl } from './redact_discord_url.ts'
 import { toLogAttributes } from './to_log_attributes.ts'
 import { withSpan } from './with_span.ts'
@@ -50,6 +51,42 @@ describe('withSpan (sans SDK démarré)', () => {
 		await assert.rejects(
 			withSpan('test', {}, () => Promise.reject(new Error('boum'))),
 			/boum/,
+		)
+	})
+})
+
+describe('discordRequestName', () => {
+	test("nomme une route de l'API Discord sans identifiants ni jetons", () => {
+		assert.equal(
+			discordRequestName(
+				'POST',
+				'https://discord.com',
+				'/api/v10/channels/123456789012345678/messages',
+			),
+			'POST /channels/:id/messages',
+		)
+		assert.equal(
+			discordRequestName(
+				'PUT',
+				'https://discord.com',
+				'/api/v10/channels/123456789012345678/messages/223456789012345678/reactions/%F0%9F%9A%A8/@me',
+			),
+			'PUT /channels/:id/messages/:id/reactions/:emoji/@me',
+		)
+		assert.equal(
+			discordRequestName(
+				'POST',
+				'https://discord.com',
+				'/api/v10/interactions/123456789012345678/aW50ZXJhY3Rpb24/callback?with_response=true',
+			),
+			'POST /interactions/:id/:token/callback',
+		)
+	})
+
+	test("donne l'hôte pour un autre service", () => {
+		assert.equal(
+			discordRequestName('GET', 'https://cdn.example.com', '/a.png'),
+			'GET cdn.example.com',
 		)
 	})
 })

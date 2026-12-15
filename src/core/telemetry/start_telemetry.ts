@@ -2,6 +2,7 @@ import { MySQL2Instrumentation } from '@opentelemetry/instrumentation-mysql2'
 import { UndiciInstrumentation } from '@opentelemetry/instrumentation-undici'
 import { NodeSDK } from '@opentelemetry/sdk-node'
 import { register } from 'import-in-the-middle/register-hooks.mjs'
+import { discordRequestName } from './discord_request_name.ts'
 import { redactDiscordUrl } from './redact_discord_url.ts'
 import { telemetryState } from './telemetry_state.ts'
 
@@ -25,6 +26,9 @@ export function startTelemetry(env: Readonly<NodeJS.ProcessEnv>): boolean {
 			new MySQL2Instrumentation(),
 			new UndiciInstrumentation({
 				requestHook: (span, request) => {
+					span.updateName(
+						discordRequestName(request.method, request.origin, request.path),
+					)
 					span.setAttributes({
 						'url.full': redactDiscordUrl(`${request.origin}${request.path}`),
 						'url.path': redactDiscordUrl(request.path),

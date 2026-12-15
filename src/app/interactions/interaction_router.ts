@@ -52,11 +52,17 @@ export async function routeInteraction(
 	// Trace ouverte par l'évènement interactionCreate : nommée d'après la commande ou le composant,
 	// avec la référence montrée à l'utilisateur en cas d'erreur.
 	const span = trace.getActiveSpan()
-	span?.updateName(`${target.targetType} ${target.targetId}`)
+	const subcommand = interaction.isChatInputCommand()
+		? interaction.options.getSubcommand(false)
+		: null
+	span?.updateName(
+		[target.targetType, target.targetId, subcommand].filter((part) => part !== null).join(' '),
+	)
 	span?.setAttributes({
 		'userbot.interaction.target_type': target.targetType,
 		'userbot.interaction.target_id': target.targetId,
 		'userbot.correlation_id': correlationId,
+		...(subcommand === null ? {} : { 'discord.command.subcommand': subcommand }),
 	})
 	// L'autocomplétion n'est pas auditée : elle se déclenche à chaque frappe.
 	const privileged = target.permission !== null && !interaction.isAutocomplete()

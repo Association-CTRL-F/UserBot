@@ -1,4 +1,5 @@
 import { defineEvent } from '../../app/events/define_event.ts'
+import { withSpan } from '../../core/telemetry/with_span.ts'
 import { messageSteps } from './message_steps.ts'
 
 export const messageCreateEvent = defineEvent({
@@ -12,7 +13,17 @@ export const messageCreateEvent = defineEvent({
 		}
 		for (const step of messageSteps) {
 			try {
-				if ((await step.run(message, context)) === 'stop') {
+				// Une trace par étape : on voit laquelle a consommé le message, et ce qu'elle a fait.
+				const outcome = await withSpan(
+					`message.step ${step.name}`,
+					{ attributes: { 'userbot.message_step': step.name } },
+					async (span) => {
+						const result = await step.run(message, context)
+						span.setAttribute('userbot.message_step.outcome', result)
+						return result
+					},
+				)
+				if (outcome === 'stop') {
 					return
 				}
 			} catch (error) {

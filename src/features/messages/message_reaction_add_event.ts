@@ -1,4 +1,5 @@
 import { defineEvent } from '../../app/events/define_event.ts'
+import { withSpan } from '../../core/telemetry/with_span.ts'
 import { reactionHandlers } from './reaction_handlers.ts'
 
 export const messageReactionAddEvent = defineEvent({
@@ -26,7 +27,11 @@ export const messageReactionAddEvent = defineEvent({
 		for (const handler of reactionHandlers) {
 			try {
 				if (handler.matches(reaction, user, context)) {
-					await handler.run(reaction, user, context)
+					await withSpan(
+						`reaction ${handler.name}`,
+						{ attributes: { 'userbot.reaction_handler': handler.name } },
+						() => handler.run(reaction, user, context),
+					)
 				}
 			} catch (error) {
 				context.logger.error(

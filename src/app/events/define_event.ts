@@ -2,6 +2,7 @@ import { SpanKind } from '@opentelemetry/api'
 import type { ClientEvents } from 'discord.js'
 import { withSpan } from '../../core/telemetry/with_span.ts'
 import type { AppContext } from '../app_context.ts'
+import { discordSpanAttributes } from './discord_span_attributes.ts'
 import type { EventHandler } from './event_handler.ts'
 
 type EventDefinition<TEvent extends keyof ClientEvents> = {
@@ -20,7 +21,13 @@ export function defineEvent<TEvent extends keyof ClientEvents>(
 				// Une trace par évènement traité : requêtes SQL, appels à Discord et logs y sont rattachés.
 				withSpan(
 					`discord.${definition.event}`,
-					{ kind: SpanKind.CONSUMER, attributes: { 'discord.event': definition.event } },
+					{
+						kind: SpanKind.CONSUMER,
+						attributes: {
+							'discord.event': definition.event,
+							...discordSpanAttributes(args),
+						},
+					},
 					() => definition.execute(context, ...args),
 				).catch((error: unknown) => {
 					context.logger.error(

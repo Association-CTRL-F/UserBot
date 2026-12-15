@@ -1,5 +1,7 @@
 import type { AppContext } from '../../app/app_context.ts'
 import type { ScheduledJob } from '../../core/scheduler/durable_scheduler.ts'
+import { recordSpanError } from '../../core/telemetry/record_span_error.ts'
+import { withSpan } from '../../core/telemetry/with_span.ts'
 import { JoinBanPromptRepository } from './join_ban_prompt_repository.ts'
 import { removeBotReactions } from './remove_bot_reactions.ts'
 
@@ -17,25 +19,32 @@ export const joinBanExpirationJob: ScheduledJob<AppContext> = {
 		const repository = new JoinBanPromptRepository(context.db.userbot)
 
 		for (const prompt of await repository.listDue(BATCH_SIZE)) {
-			if (prompt.status === 'done' || prompt.status === 'expired') {
-				continue
-			}
-			if (!(await repository.markExpired(prompt.messageId, prompt.status))) {
-				continue
-			}
-			try {
-				const channel = await context.client.channels.fetch(prompt.channelId)
-				if (channel?.isTextBased()) {
-					const message = await channel.messages.fetch(prompt.messageId)
-					await removeBotReactions(message)
-				}
-			} catch (error) {
-				// Message ou salon supprimés : il n'y a plus rien à nettoyer.
-				context.logger.debug(
-					{ error, messageId: prompt.messageId },
-					'Nettoyage des réactions de bannissement impossible',
-				)
-			}
+			await withSpan(
+				'join_ban.expire',
+				{ attributes: { 'discord.message.id': prompt.messageId } },
+				async (span) => {
+					if (prompt.status === 'done' || prompt.status === 'expired') {
+						return
+					}
+					if (!(await repository.markExpired(prompt.messageId, prompt.status))) {
+						return
+					}
+					try {
+						const channel = await context.client.channels.fetch(prompt.channelId)
+						if (channel?.isTextBased()) {
+							const message = await channel.messages.fetch(prompt.messageId)
+							await removeBotReactions(message)
+						}
+					} catch (error) {
+						recordSpanError(span, error)
+						// Message ou salon supprimés : il n'y a plus rien à nettoyer.
+						context.logger.debug(
+							{ error, messageId: prompt.messageId },
+							'Nettoyage des réactions de bannissement impossible',
+						)
+					}
+				},
+			)
 		}
 
 		const purged = await repository.purgeFinishedOlderThan(

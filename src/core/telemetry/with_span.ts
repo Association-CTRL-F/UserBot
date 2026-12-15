@@ -1,5 +1,6 @@
-import { SpanStatusCode, trace } from '@opentelemetry/api'
+import { trace } from '@opentelemetry/api'
 import type { Attributes, Span, SpanKind } from '@opentelemetry/api'
+import { recordSpanError } from './record_span_error.ts'
 
 type SpanOptions = {
 	readonly kind?: SpanKind
@@ -22,8 +23,7 @@ export function withSpan<T>(
 		try {
 			return await run(span)
 		} catch (error) {
-			span.recordException(error instanceof Error ? error : String(error))
-			span.setStatus({ code: SpanStatusCode.ERROR })
+			recordSpanError(span, error)
 			throw error
 		} finally {
 			span.end()
