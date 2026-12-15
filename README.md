@@ -255,7 +255,7 @@ La base de données doit être préparée au préalable (cf. [Bases de données]
 
 ### Avec Node.js
 
-1. Installez [Node.js](https://nodejs.org/fr) 24 ou plus récent (`node -v` pour vérifier).
+1. Installez [Node.js](https://nodejs.org/fr) 26 ou plus récent (`node -v` pour vérifier).
 2. Récupérez le code. _cf. [Télécharger le code](#download)_
 3. `npm ci` (ou `npm ci --omit=dev` pour une installation sans les outils de développement).
 4. Créez `config/env/bot.env`, `config/env/config.json` et `config/env/banEmotesAtJoin.json`. _cf. [Configuration](#configuration)_

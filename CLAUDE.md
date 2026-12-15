@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-UserBot is a single-guild Discord bot (discord.js v14, Node ≥ 24) for the "Entraide Informatique" server (association CTRL-F, repo `Association-CTRL-F/UserBot`). It is written in TypeScript **run natively by Node** (type stripping, no build step) against MariaDB 10.4+ through Kysely + `mysql2`. User-facing strings, code comments, log messages and commit/CI labels are in **French**: keep new ones in French.
+UserBot is a single-guild Discord bot (discord.js v14, Node ≥ 26) for the "Entraide Informatique" server (association CTRL-F, repo `Association-CTRL-F/UserBot`). It is written in TypeScript **run natively by Node** (type stripping, no build step) against MariaDB 10.4+ through Kysely + `mysql2`. User-facing strings, code comments, log messages and commit/CI labels are in **French**: keep new ones in French.
 
 ## Commands
 
