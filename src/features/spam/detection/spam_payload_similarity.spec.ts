@@ -13,7 +13,7 @@ type PayloadCase = {
 	readonly score: number
 }
 
-// Attendus enregistrés depuis l'ancienne implémentation (legacy/src/services/message/messageProcessingService.js).
+// Attendus enregistrés depuis l'ancienne implémentation JavaScript (dossier legacy/, supprimé après la bascule, voir l'historique git).
 // `visual` est une graine d'empreinte visuelle, `flips` le nombre de bits inversés (distance de Hamming).
 const cases: readonly PayloadCase[] = [
 	{

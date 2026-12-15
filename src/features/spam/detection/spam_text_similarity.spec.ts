@@ -12,7 +12,7 @@ type TextCase = {
 	readonly score: number
 }
 
-// Attendus enregistrés depuis l'ancienne implémentation (legacy/src/services/message/messageProcessingService.js).
+// Attendus enregistrés depuis l'ancienne implémentation JavaScript (dossier legacy/, supprimé après la bascule, voir l'historique git).
 const cases: readonly TextCase[] = [
 	{
 		name: 'texte identique long',

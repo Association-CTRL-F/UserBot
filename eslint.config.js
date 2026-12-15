@@ -3,7 +3,7 @@ import prettierRecommended from 'eslint-plugin-prettier/recommended'
 
 export default tseslint.config(
 	{
-		ignores: ['legacy/**', 'node_modules/**', 'coverage/**', 'dist/**'],
+		ignores: ['node_modules/**', 'coverage/**', 'dist/**'],
 	},
 	{
 		files: ['**/*.ts'],

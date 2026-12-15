@@ -162,7 +162,7 @@ Le bot utilise **trois bases MariaDB/MySQL distinctes** sur le même serveur (Ma
 | Modération | `DB_NAME_MODERATION` | Historique partagé : `bans_logs`, `warnings_logs`, `demandes_logs` |
 | URLs courtes | `DB_NAME_URLS_API` | Clés de l'API d'URLs courtes (table `keys`) |
 
-Les bases de modération et d'URLs courtes sont partagées avec d'autres services et **ne sont pas gérées par ce dépôt**. Seule la base UserBot l'est, en version **6** :
+Les bases de modération et d'URLs courtes sont partagées avec d'autres services et **ne sont pas gérées par ce dépôt**. Seule la base UserBot l'est, en version **7** :
 
 - **Nouvelle installation** : importez [`config/BDD/userbot.sql`](config/BDD/userbot.sql) dans une base vide.
 - **Mise à jour d'une base existante** (n'importe quelle version antérieure, y compris les anciennes tables v1) : exécutez la migration idempotente [`config/BDD/migrate.sql`](config/BDD/migrate.sql) (rejouable sans risque) :
@@ -182,11 +182,8 @@ Les bases de modération et d'URLs courtes sont partagées avec d'autres service
 > ```
 > Une fois migré, la base elle-même interdit qu'un même nom ou alias appartienne à deux commandes, et `/commands-admin` refuse un tel conflit en nommant le déclencheur concerné.
 >
-> Les conflits connus de la base de production sont déjà arbitrés dans [`config/BDD/arbitrages_v6.sql`](config/BDD/arbitrages_v6.sql) (décisions expliquées en tête du fichier, par exemple `!chaise` → commande `siege`). Exécutez-le **juste avant** `migrate.sql`, après la sauvegarde. Il est rejouable et ne fait rien sur une base déjà en v6.
 
-> **Passage de l'ancien bot au nouveau sur un serveur Docker** : [`scripts/bascule_v6.sh`](scripts/bascule_v6.sh) enchaîne tout, depuis le dossier qui contient `docker/compose.yml` et `config/env/` : arrêt de l'ancien bot, sauvegarde des trois bases, arbitrage, `migrate.sql`, contrôles avant/après, compose et droits de `config/env`. Il s'arrête au premier écart, peut être relancé, et `bash bascule_v6.sh --rollback` revient à l'ancien bot avec la sauvegarde. Il reste ensuite à pousser le tag de version.
-
-> Le bot refuse de démarrer si la version du schéma de la base UserBot (table `schema_migrations`) est inférieure à 6. Les anciens scripts sont conservés dans [`config/BDD/legacy`](config/BDD/legacy) pour l'historique uniquement.
+> Le bot refuse de démarrer si la version du schéma de la base UserBot (table `schema_migrations`) est inférieure à 7. Les anciens scripts sont conservés dans [`config/BDD/legacy`](config/BDD/legacy) pour l'historique uniquement.
 
 ### Configuration
 
@@ -332,7 +329,6 @@ src/
   features/<domaine>/  une fonctionnalité = un dossier (commandes, repositories, logique pure, specs)
 scripts/deploy_commands.ts
 config/              schémas SQL, exemples de configuration, images
-legacy/              ancien bot JavaScript, conservé jusqu'à la bascule
 ```
 
 ### Conventions

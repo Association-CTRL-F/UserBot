@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import { normalizeSpamText } from './normalize_spam_text.ts'
 
-// Attendus enregistrés depuis l'ancienne implémentation (legacy/src/services/message/messageProcessingService.js).
+// Attendus enregistrés depuis l'ancienne implémentation JavaScript (dossier legacy/, supprimé après la bascule, voir l'historique git).
 const cases: readonly (readonly [input: string, expected: string])[] = [
 	['  Héllo   WORLD  ', 'hello world'],
 	['Écoute ça: https://exemple.com/page?x=1 et www.test.fr', 'ecoute ca <url> et <url>'],

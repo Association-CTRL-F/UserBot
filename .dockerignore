@@ -10,7 +10,6 @@ config/env/config.json
 config/env/config_dev.json
 config/env/banEmotesAtJoin.json
 config/BDD/legacy
-legacy
 
 # Fichiers de test, inutiles à l’exécution
 src/**/*.spec.ts
