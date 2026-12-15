@@ -81,6 +81,14 @@ describe('discordRequestName', () => {
 			),
 			'POST /interactions/:id/:token/callback',
 		)
+		assert.equal(
+			discordRequestName(
+				'PATCH',
+				'https://discord.com',
+				'/api/v10/webhooks/111111111111111111/tok/messages/%40original',
+			),
+			'PATCH /webhooks/:id/:token/messages/@original',
+		)
 	})
 
 	test("donne l'hôte pour un autre service", () => {
