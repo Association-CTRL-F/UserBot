@@ -5,10 +5,12 @@ import type { Kysely } from 'kysely'
 import type { AppContext } from '../../app/app_context.ts'
 import { MIN_SCHEMA_VERSION } from '../../core/database/min_schema_version.ts'
 import { readSchemaVersion } from '../../core/database/read_schema_version.ts'
+import { checkConfiguredChannels } from './check_configured_channels.ts'
 import { checkJoinBanEmotes } from './check_join_ban_emotes.ts'
 import { describeJoinTimeout } from './describe_join_timeout.ts'
 import { checkStuckItems } from './check_stuck_items.ts'
 import { checkTemplates } from './check_templates.ts'
+import { checkTemporaryVoiceAccess } from './check_temporary_voice_access.ts'
 import type { DiagnosticLine } from './diagnostic_line.ts'
 
 const REQUIRED_PERMISSIONS = [
@@ -67,25 +69,6 @@ async function checkId(
 	return { status: (await resolves(() => fetch(id))) ? 'ok' : 'error', label }
 }
 
-async function checkManagerList(
-	guild: Guild,
-	name: string,
-	ids: readonly string[],
-): Promise<DiagnosticLine> {
-	if (ids.length === 0) {
-		return { status: 'skipped', label: `Liste ${name} vide` }
-	}
-	const results = await Promise.all(
-		ids.map(async (id) => ({ id, found: await resolves(() => guild.channels.fetch(id)) })),
-	)
-	const missing = results.filter((result) => !result.found).map((result) => result.id)
-	return {
-		status: missing.length === 0 ? 'ok' : 'error',
-		label: `Liste ${name} (${ids.length - missing.length}/${ids.length})`,
-		...(missing.length > 0 && { detail: `introuvables : ${missing.join(', ')}` }),
-	}
-}
-
 function checkBotPermissions(guild: Guild): DiagnosticLine {
 	const permissions = guild.members.me?.permissions
 	const missing = REQUIRED_PERMISSIONS.filter(([, flag]) => !permissions?.has(flag)).map(
@@ -103,7 +86,8 @@ export async function runDiagnostics(
 	guild: Guild,
 ): Promise<readonly DiagnosticLine[]> {
 	const config = context.config.current.guild
-	const [databases, schema, channels, roles, managers, emotes, templates, stuck] =
+	const me = guild.members.me ?? (await guild.members.fetchMe())
+	const [databases, schema, channels, roles, temporaryVoice, emotes, templates, stuck] =
 		await Promise.all([
 			Promise.all([
 				pingDatabase('Base userbot', context.db.userbot),
@@ -111,21 +95,13 @@ export async function runDiagnostics(
 				pingDatabase('Base urls_api', context.db.urlsApi),
 			]),
 			checkSchema(context),
-			Promise.all(
-				Object.entries(config.channels).map(([key, id]) =>
-					checkId(`Salon ${key}`, id, (value) => guild.channels.fetch(value)),
-				),
-			),
+			checkConfiguredChannels(guild, me, config),
 			Promise.all(
 				Object.entries(config.roles).map(([key, id]) =>
 					checkId(`Rôle ${key}`, id, (value) => guild.roles.fetch(value)),
 				),
 			),
-			Promise.all(
-				Object.entries(config.managers).map(([key, ids]) =>
-					checkManagerList(guild, key, ids),
-				),
-			),
+			checkTemporaryVoiceAccess(context, guild, me),
 			checkJoinBanEmotes(context),
 			checkTemplates(context),
 			checkStuckItems(context),
@@ -145,8 +121,8 @@ export async function runDiagnostics(
 		discord,
 		scheduler,
 		...channels,
+		temporaryVoice,
 		...roles,
-		...managers,
 		checkBotPermissions(guild),
 		describeJoinTimeout(config.TIMEOUT_JOIN),
 		emotes,

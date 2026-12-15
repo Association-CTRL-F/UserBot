@@ -131,7 +131,7 @@ Bans et débans (`LOGS_BANS_CHANNEL_ID`), messages supprimés avec pièces joint
 | `/setup role` | `type` (un des rôles de `guild.roles`) + `role` | Administrateur |
 | `/setup manager` | `type` (une des 4 listes de salons) + `salons` (IDs séparés par des virgules, ou `off`) | Administrateur |
 | `/setup reset` | Supprime la configuration en base : `config.json` redevient la référence | Administrateur |
-| `/doctor` | Diagnostic : connexion aux 3 bases, version du schéma, Discord, scheduler, salons, rôles et listes configurés, permissions du bot, `banEmotesAtJoin.json`, modèles requis, éléments bloqués en échec (rappels, mutes, tâches planifiées, giveaways), `TIMEOUT_JOIN` | Administrateur |
+| `/doctor` | Diagnostic : connexion aux 3 bases, version du schéma, Discord, scheduler, salons et listes configurés (existence, visibilité pour le bot, permissions utiles dans chacun), vocaux temporaires et salons No-mic en cours, rôles, permissions du bot, `banEmotesAtJoin.json`, modèles requis, éléments bloqués en échec (rappels, mutes, tâches planifiées, giveaways), `TIMEOUT_JOIN` | Administrateur |
 
 Le bot n'écrit jamais `config.json` (géré par l'infra, dépôt infra-backup). Le premier `/setup` enregistre la configuration complète en base (table `guild_config`) : tant qu'elle existe, c'est elle qui est utilisée et `config.json` est ignoré, ce que le démarrage signale par une ligne INFO « Utilisation de la configuration en base ». `/setup view` indique l'origine de la configuration et les clés qui diffèrent du fichier ; `/setup reset` supprime la configuration en base.
 
@@ -151,7 +151,7 @@ Lien d'invitation type : `https://discord.com/oauth2/authorize?client_id=INSERT_
 
 > Remplacez `INSERT_CLIENT_ID_HERE` par l'ID de votre application.
 
-> `permissions=8` accorde au bot la permission administrateur. Vous pouvez affiner avec un [calculateur de permissions](https://discordapi.com/permissions.html). Le compte propriétaire du bot doit avoir l'[authentification à deux facteurs](https://support.discord.com/hc/fr/articles/219576828-Mise-en-place-de-l-authentification-%C3%A0-deux-facteurs) pour que le bot utilise Manage Channels, Manage Roles et Manage Messages. `/doctor` vérifie les permissions du bot sur le serveur.
+> `permissions=8` accorde au bot la permission administrateur. Vous pouvez affiner avec un [calculateur de permissions](https://discordapi.com/permissions.html). Le compte propriétaire du bot doit avoir l'[authentification à deux facteurs](https://support.discord.com/hc/fr/articles/219576828-Mise-en-place-de-l-authentification-%C3%A0-deux-facteurs) pour que le bot utilise Manage Channels, Manage Roles et Manage Messages. `/doctor` vérifie les permissions du bot sur le serveur et dans chaque salon configuré : depuis le 16 novembre 2026, Discord masque à un bot les salons qu'il ne peut pas voir (sauf s'il est administrateur).
 
 ### Bases de données
 
