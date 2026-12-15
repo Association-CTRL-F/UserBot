@@ -17,6 +17,7 @@ function connect(url: string): Kysely<UserbotDatabase> {
 				supportBigNumbers: true,
 				bigNumberStrings: true,
 				decimalNumbers: true,
+				jsonStrings: true,
 			}),
 			onCreateConnection: async (connection) => {
 				await connection.executeQuery(CompiledQuery.raw("SET time_zone = '+00:00'"))

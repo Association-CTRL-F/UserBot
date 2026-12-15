@@ -54,18 +54,25 @@ jobs:
         run: npm audit --audit-level=high
 
   database:
-    name: Tests avec MariaDB 10.4
+    name: Tests avec MariaDB ${{ matrix.mariadb }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # 10.4 : version minimale supportée ; latest : proche de la prod (MariaDB 13), qui signale
+        # par exemple les colonnes JSON à mysql2 (d'où `jsonStrings`).
+        mariadb: ['10.4', 'latest']
     services:
       mariadb:
-        image: mariadb:10.4
+        image: mariadb:${{ matrix.mariadb }}
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: 'yes'
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-cmd="mariadb-admin ping -h 127.0.0.1 --silent || mysqladmin ping -h 127.0.0.1 --silent"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
@@ -80,7 +87,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y mariadb-client
-          # Le client récent exige TLS par défaut, le serveur 10.4 du service ne le propose pas.
+          # Le client récent exige TLS par défaut, le serveur du service ne le propose pas.
           printf '[client]\nskip-ssl\n' > ~/.my.cnf
 
       - name: Créer les bases de test

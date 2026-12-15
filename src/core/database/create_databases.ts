@@ -35,6 +35,9 @@ function createDatabase<TDatabase>(env: Readonly<Env>, database: string): Kysely
 				bigNumberStrings: true,
 				dateStrings: false,
 				decimalNumbers: true,
+				// MariaDB ≥ 10.5 signale les colonnes JSON : sans cette option, mysql2 les renvoie déjà
+				// décodées (objet) alors que le code attend une chaîne à valider avec Zod.
+				jsonStrings: true,
 			}),
 			onCreateConnection: async (connection) => {
 				// Toutes les sessions travaillent en UTC, quel que soit le fuseau du serveur SQL.
