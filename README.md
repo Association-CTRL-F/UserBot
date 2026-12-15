@@ -51,7 +51,7 @@ Les permissions indiquées sont les permissions par défaut des commandes sur Di
 | --- | --- | --- |
 | menu message `signaler` | Signale un message aux modérateurs (salon `REPORT_CHANNEL_ID`) | Tous |
 | réaction 🚨 | Même signalement en réagissant au message. Un seul rapport par message, mis à jour à chaque signaleur ; le message est supprimé au 4e signaleur | Tous |
-| Anti-spam cross-salons | Détecte un même contenu (texte ou images, via un hash perceptuel) posté dans plusieurs salons, applique une sanction temporaire et envoie un rapport avec les boutons `spam-action:*` (bannir, lever la sanction…) | Boutons réservés aux modérateurs |
+| Anti-spam cross-salons | Détecte un même contenu (texte ou images, via un hash perceptuel) posté dans plusieurs salons, applique une sanction temporaire et envoie un rapport avec les boutons `spam-action:*` (bannir, lever la sanction…) | Boutons : une seule de ces permissions suffit pour toute décision : Administrateur, Bannir, Exclure temporairement, Gérer les messages |
 
 ### Messages automatiques, citations, alertes
 

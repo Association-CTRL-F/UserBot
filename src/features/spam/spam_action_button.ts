@@ -52,7 +52,7 @@ export const spamActionButton = defineButton({
 			}
 		}
 
-		if (!canHandleSpamAction(interaction.memberPermissions, action)) {
+		if (!canHandleSpamAction(interaction.memberPermissions)) {
 			await audit('spam_report.denied')
 			throw new SpamActionDeniedError(
 				"Tu n'as pas les permissions pour traiter ce signalement.",
