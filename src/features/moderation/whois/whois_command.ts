@@ -1,4 +1,4 @@
-import { EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js'
+import { EmbedBuilder, SlashCommandBuilder } from 'discord.js'
 import { defineSlashCommand } from '../../../app/interactions/slash_command.ts'
 import { formatDiscordTimestamp } from '../../../shared/format_discord_timestamp.ts'
 import { formatElapsedTime } from '../../../shared/format_elapsed_time.ts'
@@ -14,7 +14,7 @@ export const whoisCommand = defineSlashCommand({
 		.setName('whois')
 		.setDescription('Donne des infos sur soi ou un autre utilisateur')
 		.addUserOption((option) => option.setName('membre').setDescription('Membre')),
-	permission: PermissionFlagsBits.ModerateMembers,
+	permission: null,
 	execute: async (interaction, context) => {
 		const user = interaction.options.getUser('membre') ?? interaction.user
 		const member = await interaction.guild.members.fetch(user.id).catch(() => null)

@@ -1,4 +1,4 @@
-import { ContextMenuCommandBuilder, PermissionFlagsBits } from 'discord.js'
+import { ContextMenuCommandBuilder } from 'discord.js'
 import { defineUserContextMenu } from '../../app/interactions/user_context_menu_command.ts'
 import { upgradeFormSpec } from './upgrade_form_spec.ts'
 import { runFormRequest } from './run_form_request.ts'
@@ -6,7 +6,7 @@ import { runFormRequest } from './run_form_request.ts'
 export const upgradeContextMenu = defineUserContextMenu({
 	kind: 'user-context',
 	data: new ContextMenuCommandBuilder().setName(upgradeFormSpec.name),
-	permission: PermissionFlagsBits.ManageGuild,
+	permission: null,
 	execute: async (interaction, context) => {
 		await runFormRequest({
 			interaction,

@@ -37,7 +37,7 @@ Les permissions indiquées sont les permissions par défaut des commandes sur Di
 | menu message `warn_command` | Avertit l'auteur d'un message | Exclure temporairement des membres |
 | `/mute member`, `/mute members` | Rend muet un ou plusieurs membres (durée en minutes, fil de médiation facultatif). Les mutes survivent aux redémarrages | Exclure temporairement des membres |
 | `/unmute member`, `/unmute members` | Lève un ou plusieurs mutes | Exclure temporairement des membres |
-| `/whois` | Informations sur un membre : compte, rôles, bans, avertissements, demandes | Exclure temporairement des membres |
+| `/whois` | Informations sur un membre : compte, rôles, bans, avertissements, demandes | Tous |
 | `/slowmode set`, `/slowmode clear` | Mode lent d'un salon, avec fin programmée (durable) | Gérer les salons |
 | `/clean` | Supprime les derniers messages d'un salon (1 à 99, sans les épinglés) | Gérer les messages |
 | menu message `hors_sujet` | Supprime un message hors sujet et prévient l'auteur dans BLABLA | Gérer les messages |
@@ -81,8 +81,8 @@ Les messages privés de modération et les formulaires sont des **modèles** sto
 | Commande | Description | Permission |
 | --- | --- | --- |
 | `/form edit`, `create`, `delete`, `view` | Modifie, crée, supprime (retour au modèle par défaut) ou prévisualise un modèle | Gérer le serveur |
-| `/config`, menu utilisateur `config` | Envoie en message privé le formulaire de config (délai de 60 s) | Gérer le serveur |
-| `/upgrade`, menu utilisateur `upgrade` | Idem pour le formulaire d'upgrade | Gérer le serveur |
+| `/config`, menu utilisateur `config` | Envoie en message privé le formulaire de config (délai de 60 s) | Tous |
+| `/upgrade`, menu utilisateur `upgrade` | Idem pour le formulaire d'upgrade | Tous |
 
 ### Rappels, giveaways, votes
 

@@ -1,4 +1,4 @@
-import { PermissionFlagsBits, SlashCommandBuilder } from 'discord.js'
+import { SlashCommandBuilder } from 'discord.js'
 import { defineSlashCommand } from '../../app/interactions/slash_command.ts'
 import { configFormSpec } from './config_form_spec.ts'
 import { runFormRequest } from './run_form_request.ts'
@@ -9,7 +9,7 @@ export const configCommand = defineSlashCommand({
 		.setName(configFormSpec.name)
 		.setDescription(configFormSpec.commandDescription)
 		.addUserOption((option) => option.setName('membre').setDescription('Membre')),
-	permission: PermissionFlagsBits.ManageGuild,
+	permission: null,
 	execute: async (interaction, context) => {
 		await runFormRequest({
 			interaction,
