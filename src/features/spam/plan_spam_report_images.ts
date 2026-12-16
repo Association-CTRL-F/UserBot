@@ -15,13 +15,17 @@ export type SpamReportImage = {
 
 export type SpamReportImagesOptions = {
 	readonly maxFiles: number
-	/** Budget total, sous la limite d'upload d'un serveur sans boost. */
+	/**
+	 * Budget total du rapport et de son fil : il borne la mémoire, et une image non réduite
+	 * (original gardé) ne dépasse ainsi jamais la limite d'envoi de Discord par fichier.
+	 */
 	readonly maxTotalBytes: number
 }
 
+/** Discord accepte 20 Mio par fichier depuis le 3 septembre 2026, bots compris. */
 const DEFAULT_OPTIONS: SpamReportImagesOptions = {
 	maxFiles: 10,
-	maxTotalBytes: 9 * 1024 * 1024,
+	maxTotalBytes: 20 * 1024 * 1024,
 }
 
 function safeExtension(name: string): string {

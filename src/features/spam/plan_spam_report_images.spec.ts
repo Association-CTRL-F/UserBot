@@ -62,6 +62,16 @@ describe('planSpamReportImages', () => {
 		assert.equal(plan.droppedCount, 1)
 	})
 
+	test('joint une image non réduite de 11 Mo avec les limites par défaut', () => {
+		const original = { name: 'capture.png', buffer: Buffer.alloc(11 * 1024 * 1024, 1) }
+		const plan = planSpamReportImages([
+			original,
+			{ name: 'b.png', buffer: Buffer.alloc(10 * 1024 * 1024, 2) },
+		])
+		assert.equal(plan.images.length, 1)
+		assert.equal(plan.droppedCount, 1)
+	})
+
 	test('une extension douteuse devient .png', () => {
 		const [kept] = planSpamReportImages([image('sans-extension', 'a')]).images
 		assert.equal(kept?.fileName, 'spam-1.png')
