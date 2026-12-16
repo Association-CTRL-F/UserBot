@@ -33,8 +33,12 @@ export const messageDeleteEvent = defineEvent({
 		const attachments = [...message.attachments.values()].map((attachment) => ({
 			name: attachment.name,
 			proxyUrl: attachment.proxyURL,
+			size: attachment.size,
 		}))
-		const { files, embedImageName, listedNames } = await collectDeletedMessageFiles(attachments)
+		const { files, embedImageName, listedNames } = await collectDeletedMessageFiles(
+			attachments,
+			context.logger,
+		)
 		await logsChannel.send({
 			embeds: [
 				buildDeletedMessageEmbed({
