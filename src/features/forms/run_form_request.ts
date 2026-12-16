@@ -1,7 +1,7 @@
-import { DiscordAPIError, RESTJSONErrorCodes } from 'discord.js'
 import type { CommandInteraction, User } from 'discord.js'
 import type { AppContext } from '../../app/app_context.ts'
 import { fetchMemberOrNull } from '../../shared/fetch_member_or_null.ts'
+import { isDmBlockedError } from '../../shared/is_dm_blocked_error.ts'
 import { splitMessageText } from '../templates/split_message_text.ts'
 import { TemplateNotFoundError } from '../templates/template_not_found_error.ts'
 import { TemplateRepository } from '../templates/template_repository.ts'
@@ -70,10 +70,7 @@ export async function runFormRequest(request: Readonly<FormRequest>): Promise<vo
 		}
 	} catch (error) {
 		formRequestCooldowns.delete(cooldownKey)
-		if (
-			error instanceof DiscordAPIError &&
-			error.code === RESTJSONErrorCodes.CannotSendMessagesToThisUser
-		) {
+		if (isDmBlockedError(error)) {
 			throw new FormDmBlockedError(
 				isSelf
 					? "Je n'ai pas réussi à envoyer le message privé, tu m'as sûrement bloqué / désactivé tes messages provenant du serveur 😬"

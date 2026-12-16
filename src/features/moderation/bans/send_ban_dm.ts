@@ -1,6 +1,6 @@
-import { DiscordAPIError, RESTJSONErrorCodes } from 'discord.js'
 import type { EmbedBuilder, GuildMember, Message } from 'discord.js'
 import type { Logger } from '../../../core/logger/logger.ts'
+import { isDmBlockedError } from '../../../shared/is_dm_blocked_error.ts'
 
 export type BanDmStatus = 'not_requested' | 'sent' | 'member_not_found' | 'blocked' | 'failed'
 
@@ -25,10 +25,7 @@ export async function sendBanDm(
 	try {
 		return { status: 'sent', message: await member.send({ embeds: [embed] }) }
 	} catch (error) {
-		if (
-			error instanceof DiscordAPIError &&
-			error.code === RESTJSONErrorCodes.CannotSendMessagesToThisUser
-		) {
+		if (isDmBlockedError(error)) {
 			return { status: 'blocked', message: null }
 		}
 		logger.warn(

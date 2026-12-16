@@ -1,9 +1,10 @@
-import { DiscordAPIError, MessageFlags, RESTJSONErrorCodes } from 'discord.js'
+import { MessageFlags } from 'discord.js'
 import type { MessageContextMenuCommandInteraction } from 'discord.js'
 import type { AppContext } from '../../app/app_context.ts'
 import { ActionNotAllowedError } from '../../shared/action_not_allowed_error.ts'
 import { deleteMessageAsBot } from '../../shared/delete_message_as_bot.ts'
 import { fetchMemberOrNull } from '../../shared/fetch_member_or_null.ts'
+import { isDmBlockedError } from '../../shared/is_dm_blocked_error.ts'
 import { resolveSendableChannel } from '../../shared/resolve_sendable_channel.ts'
 import { buildOffTopicDmEmbed, buildOffTopicLogEmbed } from './build_off_topic_embeds.ts'
 import { OffTopicDmBlockedError } from './off_topic_dm_blocked_error.ts'
@@ -42,10 +43,7 @@ export async function runOffTopicFlow(
 			embeds: [buildOffTopicDmEmbed(interaction.guild, message, variant, description)],
 		})
 	} catch (error) {
-		if (
-			error instanceof DiscordAPIError &&
-			error.code === RESTJSONErrorCodes.CannotSendMessagesToThisUser
-		) {
+		if (isDmBlockedError(error)) {
 			throw new OffTopicDmBlockedError(variant.dmBlocked)
 		}
 		throw error

@@ -1,6 +1,6 @@
-import { DiscordAPIError, RESTJSONErrorCodes } from 'discord.js'
 import type { EmbedBuilder, User } from 'discord.js'
 import type { Logger } from '../../core/logger/logger.ts'
+import { isDmBlockedError } from '../../shared/is_dm_blocked_error.ts'
 
 export type SanctionDmStatus = 'sent' | 'blocked' | 'failed'
 
@@ -14,10 +14,7 @@ export async function sendSanctionDm(
 		await user.send({ embeds: [embed] })
 		return 'sent'
 	} catch (error) {
-		if (
-			error instanceof DiscordAPIError &&
-			error.code === RESTJSONErrorCodes.CannotSendMessagesToThisUser
-		) {
+		if (isDmBlockedError(error)) {
 			return 'blocked'
 		}
 		logger.warn({ error, userId: user.id }, 'Envoi du message privé de sanction impossible')
