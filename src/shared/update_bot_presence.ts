@@ -1,5 +1,5 @@
 import { ActivityType } from 'discord.js'
-import type { AppContext } from '../../app/app_context.ts'
+import type { AppContext } from '../app/app_context.ts'
 
 /** Applique au bot connecté la présence de la configuration courante (vide : aucune activité). */
 export function updateBotPresence(context: AppContext): void {

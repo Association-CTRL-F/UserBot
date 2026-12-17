@@ -4,7 +4,7 @@ import { applyBotSetting } from './apply_bot_setting.ts'
 import type { BotSettingInput } from './apply_bot_setting.ts'
 import { describeBotChange } from './describe_bot_change.ts'
 import { replySetupResult } from './reply_setup_result.ts'
-import { updateBotPresence } from './update_bot_presence.ts'
+import { updateBotPresence } from '../../shared/update_bot_presence.ts'
 
 export async function handleSetupBot(
 	interaction: ChatInputCommandInteraction<'cached'>,

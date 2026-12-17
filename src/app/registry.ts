@@ -64,6 +64,7 @@ import { clientReadyEvent } from './events/client_ready_event.ts'
 import type { EventHandler } from './events/event_handler.ts'
 import { interactionCreateEvent } from './events/interaction_create_event.ts'
 import { shardErrorEvent } from './events/shard_error_event.ts'
+import { shardReadyEvent } from './events/shard_ready_event.ts'
 import type { CommandDefinition } from './interactions/command_definition.ts'
 import type { ComponentHandler } from './interactions/component_handler.ts'
 
@@ -131,6 +132,7 @@ export const registry: Registry = {
 		interactionCreateEvent,
 		clientErrorEvent,
 		shardErrorEvent,
+		shardReadyEvent,
 		messageCreateEvent,
 		spamMessageUpdateEvent,
 		messageReactionAddEvent,
