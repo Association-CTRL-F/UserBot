@@ -8,7 +8,7 @@ export function readMessageDeleteExtra(extra: unknown): MessageDeleteExtra | nul
 	if (typeof extra !== 'object' || extra === null) {
 		return null
 	}
-	const channel: unknown = 'channel' in extra ? extra.channel : null
+	const channel = 'channel' in extra ? extra.channel : null
 	const count: unknown = 'count' in extra ? extra.count : null
 	if (
 		typeof channel !== 'object' ||

@@ -20,7 +20,7 @@ export async function syncApplicationCommands(
 	const scope = devGuildId === undefined ? 'global' : 'guild'
 	const local = context.handlers.allCommands().map((command) => command.data.toJSON())
 
-	const registered: unknown = await client.rest.get(route)
+	const registered = await client.rest.get(route)
 	if (Array.isArray(registered) && !needsCommandSync(registered, local, scope)) {
 		context.logger.info({ count: local.length, scope }, 'Commandes slash déjà à jour')
 		return

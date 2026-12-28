@@ -6,7 +6,6 @@ import { KeyedSerializer } from '../../shared/keyed_serializer.ts'
 import { MissingConfigurationError } from '../../shared/missing_configuration_error.ts'
 import { resolveSendableChannel } from '../../shared/resolve_sendable_channel.ts'
 import { MessageReportRepository } from './message_report_repository.ts'
-import type { MessageReport } from './message_report_repository.ts'
 import type { MessageReportOutcome } from './message_report_outcome.ts'
 import { REPORT_DELETION_THRESHOLD } from './report_deletion_threshold.ts'
 import { refreshReportPost } from './refresh_report_post.ts'
@@ -34,7 +33,7 @@ async function processReport(
 	}
 	const repository = new MessageReportRepository(context.db.userbot)
 
-	let report: MessageReport | null = await repository.findByMessageId(message.id)
+	let report = await repository.findByMessageId(message.id)
 	if (report === null) {
 		const reportId = await repository.create({
 			guildId: message.guildId,
