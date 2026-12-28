@@ -51,7 +51,9 @@ export const spamActionButton = defineButton({
 			}
 		}
 
-		if (!canHandleSpamAction(interaction.memberPermissions)) {
+		// Permissions du serveur et non `interaction.memberPermissions`, calculées dans le salon : celui
+		// des signalements refuse « Gérer les messages » au Staff pour protéger les rapports.
+		if (!canHandleSpamAction(interaction.member.permissions)) {
 			await audit('spam_report.denied')
 			throw new SpamActionDeniedError(
 				"Tu n'as pas les permissions pour traiter ce signalement.",
