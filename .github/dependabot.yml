@@ -12,6 +12,9 @@ updates:
       interval: daily
     ignore:
       - dependency-name: node-fetch
+      # typescript-eslint n'accepte que TypeScript < 6.1 : à retirer quand il prendra en charge la 7.
+      - dependency-name: typescript
+        versions: ['>=6.1.0']
 
   - package-ecosystem: docker
     directory: /docker
