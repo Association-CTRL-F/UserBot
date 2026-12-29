@@ -9,14 +9,11 @@ import {
 	User,
 	VoiceState,
 } from 'discord.js'
+import { messageSpanAttributes } from './message_span_attributes.ts'
 
 function describeOne(value: unknown): Attributes {
 	if (value instanceof Message) {
-		return {
-			'discord.message.id': value.id,
-			'discord.channel.id': value.channelId,
-			'discord.user.id': value.author.id,
-		}
+		return messageSpanAttributes(value)
 	}
 	if (value instanceof BaseInteraction) {
 		return {
