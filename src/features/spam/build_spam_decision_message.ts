@@ -1,6 +1,7 @@
 import { AttachmentBuilder, EmbedBuilder } from 'discord.js'
 import type { Message, MessageEditOptions } from 'discord.js'
 import { downloadBuffer } from '../../core/download/download_buffer.ts'
+import { spamDecisionImageName } from './spam_decision_image_name.ts'
 import type { SpamDecisionOutcome } from './spam_decision_outcome.ts'
 
 /**
@@ -35,7 +36,7 @@ export async function buildSpamDecisionMessage(
 			}
 			continue
 		}
-		const name = `spam-decision-${index + 1}.png`
+		const name = spamDecisionImageName(imageUrls[index] ?? '', index + 1)
 		files.push(new AttachmentBuilder(buffer, { name }))
 		embeds.push(target.setImage(`attachment://${name}`))
 	}

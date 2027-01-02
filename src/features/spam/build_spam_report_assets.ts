@@ -38,7 +38,7 @@ async function downloadReportImage(name: string, url: string): Promise<Downloade
 		return { name, buffer: null }
 	}
 	const shrunk = await shrinkReportImage(original)
-	return shrunk === null ? { name, buffer: original } : { name: 'image.jpg', buffer: shrunk }
+	return shrunk === null ? { name, buffer: original } : { name: 'image.webp', buffer: shrunk }
 }
 
 /** Prépare les pièces jointes du rapport : liste lisible et copie des images. */
