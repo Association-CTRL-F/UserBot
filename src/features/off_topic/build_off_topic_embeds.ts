@@ -43,7 +43,12 @@ export function buildOffTopicLogEmbed(
 		.addFields(
 			buildPostedMessageField(message),
 			{ name: 'Salon', value: message.channel.toString(), inline: true },
-			{ name: 'Message', value: `[Aller au message](${message.url})`, inline: true },
+			// Le message vient d'être supprimé : son lien ouvre encore le salon à cet endroit.
+			{
+				name: 'Contexte',
+				value: `[Voir la conversation autour](${message.url})`,
+				inline: true,
+			},
 		)
 		.setFooter({
 			iconURL: declaredBy.displayAvatarURL(),
